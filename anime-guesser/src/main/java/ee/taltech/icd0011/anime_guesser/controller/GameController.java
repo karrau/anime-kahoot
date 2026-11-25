@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -40,38 +41,39 @@ public class GameController {
     }
 
     @PostMapping("/create")
-    public ResponseEntity<CreateGameResponse> createGame(
+    @ResponseStatus(HttpStatus.CREATED)
+    public CreateGameResponse createGame(
             @RequestBody @Valid CreateGameRequest createGameRequest,
             Authentication authentication
     ) {
-        CreateGameResponse createdGame = gameService.createGame(createGameRequest, authentication.getName());
-        return ResponseEntity.status(HttpStatus.CREATED).body(createdGame);
+        return gameService.createGame(createGameRequest, authentication.getName());
     }
 
     @PostMapping("/join")
-    public ResponseEntity<Void> joinGame(@RequestBody @Valid JoinGameRequest request, Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void joinGame(@RequestBody @Valid JoinGameRequest request, Authentication authentication) {
         gameService.joinGame(request.gameCode(), authentication.getName());
-        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{id}/start")
-    public ResponseEntity<Void> startGame(
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void startGame(
             @PathVariable("id") Long gameId,
             @RequestBody @Valid StartGameRequest request,
             Authentication authentication
     ) {
         gameService.startGame(gameId, request.animeIds(), authentication.getName());
-        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{id}/answer")
-    public ResponseEntity<AnswerResultResponse> submitAnswer(
+    @ResponseStatus(HttpStatus.OK)
+    public AnswerResultResponse submitAnswer(
             @PathVariable("id") Long gameId,
             @RequestBody @Valid SubmitAnswerRequest request,
             Authentication authentication
     ) {
         RoundAnswer answer = answerService.submitAnswer(gameId, authentication.getName(), request.answerText());
-        return ResponseEntity.ok(new AnswerResultResponse(answer.getRoundId(), answer.getIsCorrect(), answer.getAwardedPoints()));
+        return new AnswerResultResponse(answer.getRoundId(), answer.getIsCorrect(), answer.getAwardedPoints());
     }
 
     @PostMapping("/{id}/round/close")
@@ -81,14 +83,10 @@ public class GameController {
     }
 
     @GetMapping("/{id}/leaderboard")
-    public ResponseEntity<List<LeaderboardEntryResponse>> leaderboard(@PathVariable("id") Long gameId) {
-        List<LeaderboardEntryResponse> leaderboard = gameService.leaderboard(gameId).stream()
-                .map(this::toLeaderboardEntry)
+    @ResponseStatus(HttpStatus.OK)
+    public List<LeaderboardEntryResponse> leaderboard(@PathVariable("id") Long gameId) {
+        return gameService.leaderboard(gameId).stream()
+                .map(player -> new LeaderboardEntryResponse(player.getUserId(), player.getScore()))
                 .toList();
-        return ResponseEntity.ok(leaderboard);
-    }
-
-    private LeaderboardEntryResponse toLeaderboardEntry(GamePlayer player) {
-        return new LeaderboardEntryResponse(player.getUserId(), player.getScore());
     }
 }

@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -65,12 +66,6 @@ public class GameService {
 
         Game savedGame = gameRepository.save(game);
 
-        GamePlayer hostPlayer = new GamePlayer();
-        hostPlayer.setGameId(savedGame.getId());
-        hostPlayer.setUserId(host.getId());
-        hostPlayer.setScore(0);
-        hostPlayer.setJoinedAt(LocalDateTime.now());
-        gamePlayerRepository.save(hostPlayer);
 
         return new CreateGameResponse(savedGame.getId(), savedGame.getMaxPlayers(), request.animeIds().size(), savedGame.getGameCode(), savedGame.getGameState());
     }
@@ -84,12 +79,18 @@ public class GameService {
             throw new ResponseStatusException(CONFLICT, "Only lobby games can be joined");
         }
 
+
         long playerCount = gamePlayerRepository.countByGameId(game.getId());
         if (playerCount >= game.getMaxPlayers()) {
             throw new ResponseStatusException(CONFLICT, "Game is full");
         }
 
         User user = findUserByUsername(username);
+
+        if (Objects.equals(user.getId(), game.getHostId())) {
+            throw new ResponseStatusException(CONFLICT, "Host can't join the game");
+        }
+
         if (gamePlayerRepository.existsByGameIdAndUserId(game.getId(), user.getId())) {
             throw new ResponseStatusException(CONFLICT, "User has already joined this game");
         }

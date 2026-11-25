@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -112,10 +113,18 @@ public class RoundService {
         long playerCount = gamePlayerRepository.countByGameId(gameId);
         long answers = roundAnswerRepository.countByRoundId(round.getId());
 
-        boolean everyoneAnswered = playerCount > 0 && answers >= playerCount;
-        boolean timedOut = round.getStartedAt() != null
-                && LocalDateTime.now().isAfter(round.getStartedAt().plusSeconds(round.getDurationSec()));
-        return everyoneAnswered || timedOut;
+        if (playerCount > 0 && answers >= playerCount) {
+            return true;
+        }
+
+        if (round.getStartedAt() != null) {
+            LocalDateTime roundEndTime = round.getStartedAt().plusSeconds(round.getDurationSec());
+            if (LocalDateTime.now().isAfter(roundEndTime)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void closeRound(Round round) {
@@ -125,17 +134,20 @@ public class RoundService {
     }
 
     private void openNextOrFinish(Long gameId, Integer currentRoundNumber) {
-        roundRepository.findFirstByGameIdAndRoundNumberGreaterThanOrderByRoundNumberAsc(gameId, currentRoundNumber)
-                .ifPresentOrElse(nextRound -> {
-                    nextRound.setStatus(RoundStatus.ACTIVE);
-                    nextRound.setStartedAt(LocalDateTime.now());
-                    roundRepository.save(nextRound);
-                }, () -> {
-                    Game game = gameRepository.findById(gameId)
-                            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Game not found"));
-                    game.setGameState(GameState.FINISHED);
-                    game.setFinishedAt(LocalDateTime.now());
-                    gameRepository.save(game);
-                });
+        Optional<Round> nextRoundOpt = roundRepository.findNextRound(gameId, currentRoundNumber);
+
+        if (nextRoundOpt.isPresent()) {
+            Round nextRound = nextRoundOpt.get();
+            nextRound.setStatus(RoundStatus.ACTIVE);
+            nextRound.setStartedAt(LocalDateTime.now());
+            roundRepository.save(nextRound);
+            return;
+        }
+
+        Game game = gameRepository.findById(gameId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Game not found"));
+        game.setGameState(GameState.FINISHED);
+        game.setFinishedAt(LocalDateTime.now());
+        gameRepository.save(game);
     }
 }
