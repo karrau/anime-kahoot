@@ -7,8 +7,8 @@ CREATE TABLE users (
 
 CREATE TABLE authorities (
                              id BIGSERIAL PRIMARY KEY,
-                             user_id BIGINT NOT NULL,
+                             username VARCHAR(50) NOT NULL,
                              authority VARCHAR(50) NOT NULL,
-                             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-                             CONSTRAINT uq_authorities_user_role UNIQUE (user_id, authority)
+                             FOREIGN KEY (username) REFERENCES users (username) ON DELETE CASCADE,
+                             CONSTRAINT uq_authorities_user_role UNIQUE (username, authority)
 );
