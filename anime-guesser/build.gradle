@@ -26,10 +26,6 @@ dependencies {
 	implementation 'org.springframework.security:spring-security-oauth2-resource-server:7.1.1'
 	implementation 'org.springframework.security:spring-security-oauth2-jose:7.1.1'
 
-	//Log4j2
-	implementation 'org.slf4j:slf4j-api:2.0.17'
-	runtimeOnly 'org.apache.logging.log4j:log4j-core:2.26.0'
-	runtimeOnly 'org.apache.logging.log4j:log4j-slf4j2-impl:2.26.0'
 
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
 	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
