@@ -20,8 +20,6 @@
     <Loggers>
         <Logger name="org.springframework" level="WARN"/>
 
-        <Logger name="controller.OrderController" level="DEBUG"/>
-
         <Root level="INFO">
             <AppenderRef ref="Console"/>
 

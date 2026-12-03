@@ -2,8 +2,8 @@ package ee.taltech.icd0011.anime_guesser.controller;
 
 import ee.taltech.icd0011.anime_guesser.model.validation.ValidationError;
 import ee.taltech.icd0011.anime_guesser.model.validation.ValidationErrors;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -17,8 +17,9 @@ import java.util.Map;
 @RestControllerAdvice
 public class ErrorAdvice {
 
-    private static final Logger LOG = LogManager.getLogger(ErrorAdvice.class.getName());
+    private static final Logger LOG = LoggerFactory.getLogger(ErrorAdvice.class.getName());
 
+    //Vigane request body
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> handleInvalidBody(HttpMessageNotReadableException ex) {
@@ -26,6 +27,8 @@ public class ErrorAdvice {
         return Map.of("error", "invalid request body");
     }
 
+
+    //@Valid valideerimise püüdmine
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ValidationErrors handleValidationErrors(MethodArgumentNotValidException e) {
@@ -39,6 +42,7 @@ public class ErrorAdvice {
         return errors;
     }
 
+    //Kõik muud püüdmata vead
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Map<String, String> handleInternalServerError(Exception ex) {
