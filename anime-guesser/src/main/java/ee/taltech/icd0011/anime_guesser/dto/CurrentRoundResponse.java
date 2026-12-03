@@ -14,7 +14,7 @@ public record CurrentRoundResponse(
         LocalDateTime endedAt,
         LocalDateTime endsAt,
         Long animeId,
-        Long openingId,
+        Long openingVideoId,
         String openingUrl,
         Boolean answerSubmitted
 ) {
