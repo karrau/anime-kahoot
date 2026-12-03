@@ -1,8 +1,10 @@
 package ee.taltech.icd0011.anime_guesser.controller;
 
 import ee.taltech.icd0011.anime_guesser.dto.AnswerResultResponse;
+import ee.taltech.icd0011.anime_guesser.dto.CurrentRoundResponse;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
+import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.LeaderboardEntryResponse;
 import ee.taltech.icd0011.anime_guesser.dto.StartGameRequest;
@@ -94,5 +96,20 @@ public class GameController {
         return gameService.leaderboard(gameId).stream()
                 .map(player -> new LeaderboardEntryResponse(player.getUserId(), player.getScore()))
                 .toList();
+    }
+
+    @GetMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
+    public GameSnapshotResponse gameSnapshot(@PathVariable("id") Long gameId) {
+        return gameService.getGameSnapshot(gameId);
+    }
+
+    @GetMapping("/{id}/round/current")
+    @ResponseStatus(HttpStatus.OK)
+    public CurrentRoundResponse currentRound(
+            @PathVariable("id") Long gameId,
+            Authentication authentication
+    ) {
+        return gameService.getCurrentRound(gameId, authentication.getName());
     }
 }

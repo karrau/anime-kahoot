@@ -15,10 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -56,11 +53,20 @@ public class RoundService {
 
     @Transactional
     public void generateRounds(Long gameId, List<Long> animeIds) {
-        List<Long> shuffledAnimeIds = animeIds.stream().distinct().collect(Collectors.toCollection(java.util.ArrayList::new));
+
+        List<Long> shuffledAnimeIds = new ArrayList<>();
+        for (Long id : animeIds) {
+            if (!shuffledAnimeIds.contains(id)) {
+                shuffledAnimeIds.add(id);
+            }
+        }
         Collections.shuffle(shuffledAnimeIds);
 
-        Map<Long, Opening> openingByAnime = openingRepository.findByAnimeIdIn(shuffledAnimeIds).stream()
-                .collect(Collectors.toMap(Opening::getAnimeId, Function.identity()));
+        List<Opening> openings = openingRepository.findByAnimeIdIn(shuffledAnimeIds);
+        Map<Long, Opening> openingByAnime = new HashMap<>();
+        for (Opening o : openings) {
+            openingByAnime.put(o.getAnimeId(), o);
+        }
 
         for (int i = 0; i < shuffledAnimeIds.size(); i++) {
             Long animeId = shuffledAnimeIds.get(i);
@@ -108,6 +114,10 @@ public class RoundService {
     public Round getActiveRound(Long gameId) {
         return roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Active round not found"));
+    }
+
+    public List<Round> getRoundsByGameId(Long gameId) {
+        return roundRepository.findByGameIdOrderByRoundNumberAsc(gameId);
     }
 
     @Transactional
