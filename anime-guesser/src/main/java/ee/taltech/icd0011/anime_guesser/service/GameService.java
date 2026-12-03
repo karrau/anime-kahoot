@@ -1,15 +1,21 @@
 package ee.taltech.icd0011.anime_guesser.service;
 
 import ee.taltech.icd0011.anime_guesser.constants.GameState;
+import ee.taltech.icd0011.anime_guesser.constants.RoundStatus;
+import ee.taltech.icd0011.anime_guesser.dto.CurrentRoundResponse;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
+import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.model.Game;
 import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
+import ee.taltech.icd0011.anime_guesser.model.Opening;
+import ee.taltech.icd0011.anime_guesser.model.Round;
 import ee.taltech.icd0011.anime_guesser.model.User;
 import ee.taltech.icd0011.anime_guesser.repository.AnimeRepository;
 import ee.taltech.icd0011.anime_guesser.repository.GameRepository;
 import ee.taltech.icd0011.anime_guesser.repository.GamePlayerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.OpeningRepository;
+import ee.taltech.icd0011.anime_guesser.repository.RoundAnswerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -35,6 +42,7 @@ public class GameService {
     private final OpeningRepository openingRepository;
     private final UserRepository userRepository;
     private final GamePlayerRepository gamePlayerRepository;
+    private final RoundAnswerRepository roundAnswerRepository;
     private final RoundService roundService;
 
 
@@ -44,6 +52,7 @@ public class GameService {
             OpeningRepository openingRepository,
             UserRepository userRepository,
             GamePlayerRepository gamePlayerRepository,
+            RoundAnswerRepository roundAnswerRepository,
             RoundService roundService
     ) {
         this.gameRepository = gameRepository;
@@ -51,6 +60,7 @@ public class GameService {
         this.openingRepository = openingRepository;
         this.userRepository = userRepository;
         this.gamePlayerRepository = gamePlayerRepository;
+        this.roundAnswerRepository = roundAnswerRepository;
         this.roundService = roundService;
     }
 
@@ -143,6 +153,67 @@ public class GameService {
 
     public List<GamePlayer> leaderboard(Long gameId) {
         return gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
+    }
+
+    public GameSnapshotResponse getGameSnapshot(Long gameId) {
+        Game game = getGameById(gameId);
+        List<Round> rounds = roundService.getRoundsByGameId(gameId);
+
+        int totalRounds = rounds.size();
+        Optional<Round> activeRound = rounds.stream()
+                .filter(round -> round.getStatus() == RoundStatus.ACTIVE)
+                .findFirst();
+
+        Integer currentRoundNumber = activeRound
+                .map(Round::getRoundNumber)
+                .orElseGet(() -> rounds.stream()
+                        .filter(round -> round.getStatus() == RoundStatus.CLOSED)
+                        .map(Round::getRoundNumber)
+                        .max(Integer::compareTo)
+                        .orElse(null));
+
+        return new GameSnapshotResponse(
+                game.getId(),
+                game.getGameCode(),
+                game.getGameState(),
+                game.getHostId(),
+                game.getMaxPlayers(),
+                gamePlayerRepository.countByGameId(gameId),
+                totalRounds,
+                currentRoundNumber,
+                activeRound.isPresent(),
+                game.getCreatedAt(),
+                game.getStartedAt(),
+                game.getFinishedAt()
+        );
+    }
+
+    public CurrentRoundResponse getCurrentRound(Long gameId, String username) {
+        Round round = roundService.getActiveRound(gameId);
+        User user = findUserByUsername(username);
+        Opening opening = openingRepository.findById(round.getOpeningId())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Opening not found"));
+
+        LocalDateTime endsAt = round.getStartedAt() == null
+                ? null
+                : round.getStartedAt().plusSeconds(round.getDurationSec());
+
+        boolean answerSubmitted = roundAnswerRepository.existsByRoundIdAndUserId(round.getId(), user.getId());
+
+        return new CurrentRoundResponse(
+                round.getId(),
+                round.getRoundNumber(),
+                round.getStatus(),
+                round.getPoints(),
+                round.getDurationSec(),
+                round.getStartedAt(),
+                round.getEndedAt(),
+                endsAt,
+                round.getAnimeId(),
+                round.getOpeningId(),
+                opening.getUrl(),
+                answerSubmitted
+        );
     }
 
     public Game getGameById(Long gameId) {
