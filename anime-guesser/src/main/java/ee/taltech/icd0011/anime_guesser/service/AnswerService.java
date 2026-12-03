@@ -11,8 +11,7 @@ import ee.taltech.icd0011.anime_guesser.repository.AnimeRepository;
 import ee.taltech.icd0011.anime_guesser.repository.GamePlayerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.RoundAnswerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.UserRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,6 +23,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+@Slf4j
 @Service
 public class AnswerService {
 
@@ -33,10 +33,6 @@ public class AnswerService {
     private final AnimeRepository animeRepository;
     private final GamePlayerRepository gamePlayerRepository;
     private final RoundAnswerRepository roundAnswerRepository;
-
-    private static final Logger logger = LoggerFactory.getLogger(AnswerService.class);
-
-
 
 
     public AnswerService(
@@ -108,7 +104,7 @@ public class AnswerService {
         }
 
         roundService.closeRoundIfEligible(gameId);
-        logger.atInfo().setMessage("Answer saved").log();
+        log.atInfo().setMessage("Answer saved").log();
         return savedAnswer;
     }
 

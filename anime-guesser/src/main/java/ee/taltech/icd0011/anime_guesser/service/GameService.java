@@ -11,12 +11,12 @@ import ee.taltech.icd0011.anime_guesser.repository.GameRepository;
 import ee.taltech.icd0011.anime_guesser.repository.GamePlayerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.OpeningRepository;
 import ee.taltech.icd0011.anime_guesser.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
@@ -26,6 +26,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+@Slf4j
 @Service
 public class GameService {
 
@@ -35,6 +36,7 @@ public class GameService {
     private final UserRepository userRepository;
     private final GamePlayerRepository gamePlayerRepository;
     private final RoundService roundService;
+
 
     public GameService(
             GameRepository gameRepository,
