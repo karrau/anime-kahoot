@@ -11,6 +11,8 @@ import ee.taltech.icd0011.anime_guesser.repository.AnimeRepository;
 import ee.taltech.icd0011.anime_guesser.repository.GamePlayerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.RoundAnswerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -32,6 +34,11 @@ public class AnswerService {
     private final GamePlayerRepository gamePlayerRepository;
     private final RoundAnswerRepository roundAnswerRepository;
 
+    private static final Logger logger = LoggerFactory.getLogger(AnswerService.class);
+
+
+
+
     public AnswerService(
             GameService gameService,
             RoundService roundService,
@@ -48,6 +55,7 @@ public class AnswerService {
         this.roundAnswerRepository = roundAnswerRepository;
     }
 
+
     @Transactional
     public RoundAnswer submitAnswer(Long gameId, String username, String answerText) {
 
@@ -61,6 +69,14 @@ public class AnswerService {
         GamePlayer gamePlayer = findGamePlayer(gameId, user.getId());
 
         Round activeRound = roundService.getActiveRound(gameId);
+
+        LocalDateTime now = LocalDateTime.now();
+        if (activeRound.getStartedAt() != null) {
+            LocalDateTime deadline = activeRound.getStartedAt().plusSeconds(activeRound.getDurationSec());
+            if (now.isAfter(deadline)) {
+                throw new ResponseStatusException(CONFLICT, "Round has ended");
+            }
+        }
 
         if (roundAnswerRepository.existsByRoundIdAndUserId(activeRound.getId(), user.getId())) {
             throw new ResponseStatusException(CONFLICT, "Player has already answered this round");
@@ -81,7 +97,7 @@ public class AnswerService {
                 .userId(user.getId())
                 .answerText(answerText)
                 .isCorrect(isCorrect)
-                .submittedAt(LocalDateTime.now())
+                .submittedAt(now)
                 .awardedPoints(awardedPoints)
                 .build();
 
@@ -92,6 +108,7 @@ public class AnswerService {
         }
 
         roundService.closeRoundIfEligible(gameId);
+        logger.atInfo().setMessage("Answer saved").log();
         return savedAnswer;
     }
 
@@ -112,7 +129,7 @@ public class AnswerService {
 
     }
 
-    public static String normalize(String input) {
+    private String normalize(String input) {
         if (input == null) {
             return "";
         }

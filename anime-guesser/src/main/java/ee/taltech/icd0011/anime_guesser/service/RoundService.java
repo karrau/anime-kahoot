@@ -1,8 +1,6 @@
 package ee.taltech.icd0011.anime_guesser.service;
 
-import ee.taltech.icd0011.anime_guesser.constants.GameState;
 import ee.taltech.icd0011.anime_guesser.constants.RoundStatus;
-import ee.taltech.icd0011.anime_guesser.model.Game;
 import ee.taltech.icd0011.anime_guesser.model.Opening;
 import ee.taltech.icd0011.anime_guesser.model.Round;
 import ee.taltech.icd0011.anime_guesser.repository.GamePlayerRepository;
@@ -10,6 +8,8 @@ import ee.taltech.icd0011.anime_guesser.repository.GameRepository;
 import ee.taltech.icd0011.anime_guesser.repository.OpeningRepository;
 import ee.taltech.icd0011.anime_guesser.repository.RoundAnswerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.RoundRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,13 +23,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @Service
 public class RoundService {
 
     private static final int DEFAULT_POINTS = 100;
-    private static final int DEFAULT_DURATION_SEC = 20;
+    private final int defaultDurationSec;
 
     private final RoundRepository roundRepository;
     private final OpeningRepository openingRepository;
@@ -42,13 +43,15 @@ public class RoundService {
             OpeningRepository openingRepository,
             RoundAnswerRepository roundAnswerRepository,
             GamePlayerRepository gamePlayerRepository,
-            GameRepository gameRepository
+            GameRepository gameRepository,
+            @Value("${game.round.duration-sec:30}") int defaultDurationSec
     ) {
         this.roundRepository = roundRepository;
         this.openingRepository = openingRepository;
         this.roundAnswerRepository = roundAnswerRepository;
         this.gamePlayerRepository = gamePlayerRepository;
         this.gameRepository = gameRepository;
+        this.defaultDurationSec = defaultDurationSec;
     }
 
     @Transactional
@@ -72,10 +75,20 @@ public class RoundService {
                     .animeId(animeId)
                     .openingId(opening.getId())
                     .points(DEFAULT_POINTS)
-                    .durationSec(DEFAULT_DURATION_SEC)
+                    .durationSec(defaultDurationSec)
                     .status(RoundStatus.PENDING)
                     .build();
             roundRepository.save(round);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${game.round.auto-close-interval-ms:1000}")
+    @Transactional
+    public void closeExpiredRounds() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Round> expiredRounds = roundRepository.findExpiredActiveRounds(now);
+        for (Round expiredRound : expiredRounds) {
+            roundRepository.closeRoundIfActive(expiredRound.getId(), now);
         }
     }
 
@@ -99,14 +112,41 @@ public class RoundService {
 
     @Transactional
     public boolean closeRoundIfEligible(Long gameId) {
-        Round activeRound = getActiveRound(gameId);
+        Round activeRound = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE)
+                .orElse(null);
+
+        if (activeRound == null) {
+            return false;
+        }
+
         if (!isRoundClosable(activeRound, gameId)) {
             return false;
         }
 
-        closeRound(activeRound);
-        openNextOrFinish(gameId, activeRound.getRoundNumber());
-        return true;
+        return closeRound(activeRound);
+    }
+
+    @Transactional
+    public void advanceToNextRoundOrFinish(Long gameId) {
+        Optional<Round> activeRoundOpt = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE);
+        if (activeRoundOpt.isPresent()) {
+            throw new ResponseStatusException(CONFLICT, "Current round must be closed before next round");
+        }
+
+        Optional<Round> nextPendingRoundOpt = roundRepository.findFirstPendingRound(gameId);
+        if (nextPendingRoundOpt.isPresent()) {
+            Round nextPendingRound = nextPendingRoundOpt.get();
+            int activatedRows = roundRepository.activatePendingRound(nextPendingRound.getId(), LocalDateTime.now());
+            if (activatedRows == 0) {
+                throw new ResponseStatusException(CONFLICT, "Next round could not be activated");
+            }
+            return;
+        }
+
+        int finishedRows = gameRepository.finishGameIfInProgress(gameId, LocalDateTime.now());
+        if (finishedRows == 0) {
+            throw new ResponseStatusException(CONFLICT, "Game is not in progress");
+        }
     }
 
     private boolean isRoundClosable(Round round, Long gameId) {
@@ -127,27 +167,7 @@ public class RoundService {
         return false;
     }
 
-    private void closeRound(Round round) {
-        round.setStatus(RoundStatus.CLOSED);
-        round.setEndedAt(LocalDateTime.now());
-        roundRepository.save(round);
-    }
-
-    private void openNextOrFinish(Long gameId, Integer currentRoundNumber) {
-        Optional<Round> nextRoundOpt = roundRepository.findNextRound(gameId, currentRoundNumber);
-
-        if (nextRoundOpt.isPresent()) {
-            Round nextRound = nextRoundOpt.get();
-            nextRound.setStatus(RoundStatus.ACTIVE);
-            nextRound.setStartedAt(LocalDateTime.now());
-            roundRepository.save(nextRound);
-            return;
-        }
-
-        Game game = gameRepository.findById(gameId)
-                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Game not found"));
-        game.setGameState(GameState.FINISHED);
-        game.setFinishedAt(LocalDateTime.now());
-        gameRepository.save(game);
+    private boolean closeRound(Round round) {
+        return roundRepository.closeRoundIfActive(round.getId(), LocalDateTime.now()) > 0;
     }
 }

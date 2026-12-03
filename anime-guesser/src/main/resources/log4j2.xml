@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Configuration status="WARN">
+    <Properties>
+        <Property name="pattern">%d{HH:mm:ss:SSS} %-5level [%X{requestId}] %logger{1} - %msg%n%throwable</Property>
+    </Properties>
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <JsonTemplateLayout eventTemplateUri="classpath:log-template.json"/>
+        </Console>
+
+        <File name="PlainFile" fileName="logs/app.logs" append="false">
+            <PatternLayout pattern="${pattern}"/>
+        </File>
+
+        <File name="StructuredFile" fileName="logs/app-structured.log" append="false">
+            <JsonTemplateLayout eventTemplateUri="classpath:log-template.json"/>
+        </File>
+    </Appenders>
+
+    <Loggers>
+        <Logger name="org.springframework" level="WARN"/>
+
+        <Logger name="controller.OrderController" level="DEBUG"/>
+
+        <Root level="INFO">
+            <AppenderRef ref="Console"/>
+
+            <AppenderRef ref="PlainFile"/>
+
+            <AppenderRef ref="StructuredFile"/>
+        </Root>
+    </Loggers>
+
+</Configuration>

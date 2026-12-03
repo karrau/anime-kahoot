@@ -125,11 +125,18 @@ public class GameService {
     }
 
     @Transactional
-    public void finishGame(Long gameId) {
+    public void advanceRound(Long gameId, String username) {
         Game game = getGameById(gameId);
-        game.setGameState(GameState.FINISHED);
-        game.setFinishedAt(LocalDateTime.now());
-        gameRepository.save(game);
+        User caller = findUserByUsername(username);
+
+        if (!caller.getId().equals(game.getHostId())) {
+            throw new ResponseStatusException(FORBIDDEN, "Only host can advance rounds");
+        }
+        if (game.getGameState() != GameState.IN_PROGRESS) {
+            throw new ResponseStatusException(CONFLICT, "Game is not in progress");
+        }
+
+        roundService.advanceToNextRoundOrFinish(gameId);
     }
 
     public List<GamePlayer> leaderboard(Long gameId) {

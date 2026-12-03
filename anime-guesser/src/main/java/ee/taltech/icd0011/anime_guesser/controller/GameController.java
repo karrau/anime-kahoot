@@ -82,6 +82,12 @@ public class GameController {
         return closed ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 
+    @PostMapping("/{id}/round/next")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void nextRound(@PathVariable("id") Long gameId, Authentication authentication) {
+        gameService.advanceRound(gameId, authentication.getName());
+    }
+
     @GetMapping("/{id}/leaderboard")
     @ResponseStatus(HttpStatus.OK)
     public List<LeaderboardEntryResponse> leaderboard(@PathVariable("id") Long gameId) {

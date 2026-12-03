@@ -1,0 +1,48 @@
+package ee.taltech.icd0011.anime_guesser.controller;
+
+import ee.taltech.icd0011.anime_guesser.model.validation.ValidationError;
+import ee.taltech.icd0011.anime_guesser.model.validation.ValidationErrors;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.Map;
+
+@RestControllerAdvice
+public class ErrorAdvice {
+
+    private static final Logger LOG = LogManager.getLogger(ErrorAdvice.class.getName());
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> handleInvalidBody(HttpMessageNotReadableException ex) {
+        LOG.error("Invalid body", ex);
+        return Map.of("error", "invalid request body");
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ValidationErrors handleValidationErrors(MethodArgumentNotValidException e) {
+        LOG.error("Validation errors", e);
+        ValidationErrors errors = new ValidationErrors();
+        for (FieldError fieldError : e.getBindingResult().getFieldErrors()) {
+            errors.getErrors().add(new ValidationError(
+                    fieldError.getField(), fieldError.getDefaultMessage())
+            );
+        }
+        return errors;
+    }
+
+    @ExceptionHandler(Exception.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public Map<String, String> handleInternalServerError(Exception ex) {
+        LOG.error("Internal server error", ex);
+        return Map.of("error", "internal server error");
+    }
+}
