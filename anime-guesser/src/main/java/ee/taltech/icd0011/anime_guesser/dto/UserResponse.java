@@ -1,8 +1,0 @@
-package ee.taltech.icd0011.anime_guesser.dto;
-
-public record UserResponse (
-        Long id,
-        String username
-){
-
-}

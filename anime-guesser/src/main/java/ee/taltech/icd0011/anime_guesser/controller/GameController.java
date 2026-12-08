@@ -92,16 +92,16 @@ public class GameController {
 
     @GetMapping("/{id}/leaderboard")
     @ResponseStatus(HttpStatus.OK)
-    public List<LeaderboardEntryResponse> leaderboard(@PathVariable("id") Long gameId) {
-        return gameService.leaderboard(gameId).stream()
+    public List<LeaderboardEntryResponse> leaderboard(@PathVariable("id") Long gameId, Authentication authentication) {
+        return gameService.leaderboard(gameId, authentication.getName()).stream()
                 .map(player -> new LeaderboardEntryResponse(player.getUserId(), player.getScore()))
                 .toList();
     }
 
     @GetMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
-    public GameSnapshotResponse gameSnapshot(@PathVariable("id") Long gameId) {
-        return gameService.getGameSnapshot(gameId);
+    public GameSnapshotResponse gameSnapshot(@PathVariable("id") Long gameId, Authentication authentication) {
+        return gameService.getGameSnapshot(gameId, authentication.getName());
     }
 
     @GetMapping("/{id}/round/current")

@@ -174,12 +174,14 @@ public class GameService {
         log.debug("Round advanced gameId={} by userId={}", gameId, caller.getId());
     }
 
-    public List<GamePlayer> leaderboard(Long gameId) {
+    public List<GamePlayer> leaderboard(Long gameId, String username) {
+        requireGameAccess(gameId, username);
         return gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
     }
 
-    public GameSnapshotResponse getGameSnapshot(Long gameId) {
+    public GameSnapshotResponse getGameSnapshot(Long gameId, String username) {
         Game game = getGameById(gameId);
+        requireGameAccess(game, username);
         List<Round> rounds = roundService.getRoundsByGameId(gameId);
 
         int totalRounds = rounds.size();
@@ -247,6 +249,19 @@ public class GameService {
     private User findUserByUsername(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
+    }
+
+    private void requireGameAccess(Long gameId, String username) {
+        requireGameAccess(getGameById(gameId), username);
+    }
+
+    private void requireGameAccess(Game game, String username) {
+        User user = findUserByUsername(username);
+        boolean isHost = user.getId().equals(game.getHostId());
+        boolean isPlayer = gamePlayerRepository.existsByGameIdAndUserId(game.getId(), user.getId());
+        if (!isHost && !isPlayer) {
+            throw new ResponseStatusException(FORBIDDEN, "User is not a participant in this game");
+        }
     }
 
     private void validateAnimeSelection(List<Long> animeIds) {
