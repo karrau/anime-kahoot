@@ -6,7 +6,10 @@ import ee.taltech.icd0011.anime_guesser.dto.CurrentRoundResponse;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
+import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
+import ee.taltech.icd0011.anime_guesser.model.Anime;
 import ee.taltech.icd0011.anime_guesser.model.Game;
+import ee.taltech.icd0011.anime_guesser.model.GameAnime;
 import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
 import ee.taltech.icd0011.anime_guesser.model.Opening;
 import ee.taltech.icd0011.anime_guesser.model.Round;
@@ -23,10 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
@@ -76,14 +82,21 @@ public class GameService {
         game.setMaxPlayers(request.maxPlayers());
         game.setCreatedAt(LocalDateTime.now());
 
-        Game savedGame = gameRepository.save(game);
+        Set<GameAnime> gameAnimes = request.animeIds().stream()
+                .map(GameAnime::new)
+                .collect(Collectors.toSet());
+        game.setGameAnimeIds(gameAnimes);
 
+       Game savedGame = gameRepository.save(game);
 
-        return new CreateGameResponse(savedGame.getId(), savedGame.getMaxPlayers(), request.animeIds().size(), savedGame.getGameCode(), savedGame.getGameState());
+       log.info("Game created gameId={} hostId={} gameCode={} animeCount={}",
+               savedGame.getId(), host.getId(), savedGame.getGameCode(), request.animeIds().size());
+
+       return new CreateGameResponse(savedGame.getId(), savedGame.getMaxPlayers(), request.animeIds().size(), savedGame.getGameCode(), savedGame.getGameState());
     }
 
     @Transactional
-    public void joinGame(String gameCode, String username) {
+    public JoinGameResponse joinGame(String gameCode, String username) {
         Game game = gameRepository.findByGameCode(gameCode)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Game not found"));
 
@@ -107,16 +120,20 @@ public class GameService {
             throw new ResponseStatusException(CONFLICT, "User has already joined this game");
         }
 
-        GamePlayer gamePlayer = new GamePlayer();
+         GamePlayer gamePlayer = new GamePlayer();
         gamePlayer.setGameId(game.getId());
         gamePlayer.setUserId(user.getId());
         gamePlayer.setScore(0);
         gamePlayer.setJoinedAt(LocalDateTime.now());
         gamePlayerRepository.save(gamePlayer);
+
+        log.info("Player joined gameId={} userId={} gameCode={}", game.getId(), user.getId(), game.getGameCode());
+
+        return new JoinGameResponse(game.getId(), game.getGameCode(), game.getGameState());
     }
 
     @Transactional
-    public void startGame(Long gameId, List<Long> animeIds, String username) {
+    public void startGame(Long gameId, String username) {
         Game game = getGameById(gameId);
         User caller = findUserByUsername(username);
 
@@ -127,6 +144,9 @@ public class GameService {
             throw new ResponseStatusException(CONFLICT, "Only lobby game can be started");
         }
 
+        List<Long> animeIds = game.getGameAnimeIds().stream()
+                .map(GameAnime::getAnimeId)
+                .toList();
         validateAnimeSelection(animeIds);
         roundService.generateRounds(game.getId(), animeIds);
         roundService.activateFirstRound(game.getId());
@@ -134,6 +154,8 @@ public class GameService {
         game.setGameState(GameState.IN_PROGRESS);
         game.setStartedAt(LocalDateTime.now());
         gameRepository.save(game);
+
+        log.info("Game started gameId={} hostId={}", gameId, caller.getId());
     }
 
     @Transactional
@@ -149,6 +171,7 @@ public class GameService {
         }
 
         roundService.advanceToNextRoundOrFinish(gameId);
+        log.debug("Round advanced gameId={} by userId={}", gameId, caller.getId());
     }
 
     public List<GamePlayer> leaderboard(Long gameId) {

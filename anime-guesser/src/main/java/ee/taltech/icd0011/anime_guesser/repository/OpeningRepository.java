@@ -9,5 +9,4 @@ import java.util.Optional;
 public interface OpeningRepository extends CrudRepository<Opening, Long> {
     List<Opening> findByAnimeIdIn(List<Long> animeIds);
 
-    Optional<Opening> findByAnimeId(Long animeId);
 }

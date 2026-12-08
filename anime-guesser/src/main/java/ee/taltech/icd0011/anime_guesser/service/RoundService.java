@@ -8,6 +8,7 @@ import ee.taltech.icd0011.anime_guesser.repository.GameRepository;
 import ee.taltech.icd0011.anime_guesser.repository.OpeningRepository;
 import ee.taltech.icd0011.anime_guesser.repository.RoundAnswerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.RoundRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+@Slf4j
 @Service
 public class RoundService {
 
@@ -72,6 +74,7 @@ public class RoundService {
             Long animeId = shuffledAnimeIds.get(i);
             Opening opening = openingByAnime.get(animeId);
             if (opening == null) {
+                log.warn("Opening missing for animeId={} gameId={}", animeId, gameId);
                 throw new ResponseStatusException(BAD_REQUEST, "Opening missing for anime " + animeId);
             }
 
@@ -86,6 +89,7 @@ public class RoundService {
                     .build();
             roundRepository.save(round);
         }
+        log.info("Rounds generated gameId={} count={}", gameId, shuffledAnimeIds.size());
     }
 
     @Scheduled(fixedDelayString = "${game.round.auto-close-interval-ms:1000}")

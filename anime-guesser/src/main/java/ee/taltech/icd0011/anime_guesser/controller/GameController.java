@@ -6,8 +6,9 @@ import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameRequest;
+import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.LeaderboardEntryResponse;
-import ee.taltech.icd0011.anime_guesser.dto.StartGameRequest;
+
 import ee.taltech.icd0011.anime_guesser.dto.SubmitAnswerRequest;
 import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
 import ee.taltech.icd0011.anime_guesser.model.RoundAnswer;
@@ -52,19 +53,18 @@ public class GameController {
     }
 
     @PostMapping("/join")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void joinGame(@RequestBody @Valid JoinGameRequest request, Authentication authentication) {
-        gameService.joinGame(request.gameCode(), authentication.getName());
+    @ResponseStatus(HttpStatus.OK)
+    public JoinGameResponse joinGame(@RequestBody @Valid JoinGameRequest request, Authentication authentication) {
+        return gameService.joinGame(request.gameCode(), authentication.getName());
     }
 
     @PostMapping("/{id}/start")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void startGame(
             @PathVariable("id") Long gameId,
-            @RequestBody @Valid StartGameRequest request,
             Authentication authentication
     ) {
-        gameService.startGame(gameId, request.animeIds(), authentication.getName());
+        gameService.startGame(gameId, authentication.getName());
     }
 
     @PostMapping("/{id}/answer")

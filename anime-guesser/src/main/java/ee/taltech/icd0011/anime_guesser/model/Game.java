@@ -2,8 +2,6 @@ package ee.taltech.icd0011.anime_guesser.model;
 
 
 import ee.taltech.icd0011.anime_guesser.constants.GameState;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -15,9 +13,7 @@ import org.springframework.data.relational.core.mapping.MappedCollection;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 
@@ -43,10 +39,12 @@ public class Game {
     private int maxPlayers;
 
 
+    @MappedCollection(idColumn = "game_id")
+    private Set<GameAnime> gameAnimeIds = new HashSet<>();
+
     private LocalDateTime createdAt;
     private LocalDateTime startedAt;
     private LocalDateTime finishedAt;
-
 
 
 }

@@ -67,11 +67,13 @@ public class AnswerService {
         Round activeRound = roundService.getActiveRound(gameId);
 
         LocalDateTime now = LocalDateTime.now();
-        if (activeRound.getStartedAt() != null) {
-            LocalDateTime deadline = activeRound.getStartedAt().plusSeconds(activeRound.getDurationSec());
-            if (now.isAfter(deadline)) {
-                throw new ResponseStatusException(CONFLICT, "Round has ended");
-            }
+
+        if (activeRound.getStartedAt() == null) {
+            throw new ResponseStatusException(CONFLICT, "Round has not started");
+        }
+        LocalDateTime deadline = activeRound.getStartedAt().plusSeconds(activeRound.getDurationSec());
+        if (now.isAfter(deadline)) {
+            throw new ResponseStatusException(CONFLICT, "Round has ended");
         }
 
         if (roundAnswerRepository.existsByRoundIdAndUserId(activeRound.getId(), user.getId())) {
@@ -104,7 +106,8 @@ public class AnswerService {
         }
 
         roundService.closeRoundIfEligible(gameId);
-        log.atInfo().setMessage("Answer saved").log();
+        log.info("Answer submitted gameId={} roundId={} userId={} correct={} points={}",
+                gameId, activeRound.getId(), user.getId(), isCorrect, awardedPoints);
         return savedAnswer;
     }
 

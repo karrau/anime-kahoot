@@ -1,6 +1,7 @@
 package ee.taltech.icd0011.anime_guesser.service;
 
 import ee.taltech.icd0011.anime_guesser.dto.UserRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.JdbcUserDetailsManager;
@@ -8,6 +9,7 @@ import org.springframework.security.provisioning.UserDetailsManager;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @Service
 public class RegistrationService {
     private final UserDetailsManager userDetailsManager;
@@ -20,6 +22,7 @@ public class RegistrationService {
 
     public void register(UserRequest req) {
         if (userDetailsManager.userExists(req.username())) {
+            log.warn("Registration failed: username already exists username={}", req.username());
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
         }
 
@@ -30,5 +33,6 @@ public class RegistrationService {
                 .build();
 
         userDetailsManager.createUser(user);
+        log.info("User registered username={}", req.username());
     }
 }
