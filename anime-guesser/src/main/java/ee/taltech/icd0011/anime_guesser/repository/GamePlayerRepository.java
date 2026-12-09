@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface GamePlayerRepository extends CrudRepository<GamePlayer, Long> {
+
     long countByGameId(Long gameId);
 
     boolean existsByGameIdAndUserId(Long gameId, Long userId);

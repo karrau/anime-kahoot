@@ -7,7 +7,6 @@ import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
-import ee.taltech.icd0011.anime_guesser.model.Anime;
 import ee.taltech.icd0011.anime_guesser.model.Game;
 import ee.taltech.icd0011.anime_guesser.model.GameAnime;
 import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
@@ -21,16 +20,13 @@ import ee.taltech.icd0011.anime_guesser.repository.OpeningRepository;
 import ee.taltech.icd0011.anime_guesser.repository.RoundAnswerRepository;
 import ee.taltech.icd0011.anime_guesser.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -147,6 +143,7 @@ public class GameService {
         List<Long> animeIds = game.getGameAnimeIds().stream()
                 .map(GameAnime::getAnimeId)
                 .toList();
+
         validateAnimeSelection(animeIds);
         roundService.generateRounds(game.getId(), animeIds);
         roundService.activateFirstRound(game.getId());
@@ -181,7 +178,7 @@ public class GameService {
 
     public GameSnapshotResponse getGameSnapshot(Long gameId, String username) {
         Game game = getGameById(gameId);
-        requireGameAccess(game, username);
+        requireGameAccess(gameId, username);
         List<Round> rounds = roundService.getRoundsByGameId(gameId);
 
         int totalRounds = rounds.size();
@@ -189,13 +186,8 @@ public class GameService {
                 .filter(round -> round.getStatus() == RoundStatus.ACTIVE)
                 .findFirst();
 
-        Integer currentRoundNumber = activeRound
-                .map(Round::getRoundNumber)
-                .orElseGet(() -> rounds.stream()
-                        .filter(round -> round.getStatus() == RoundStatus.CLOSED)
-                        .map(Round::getRoundNumber)
-                        .max(Integer::compareTo)
-                        .orElse(null));
+
+        Integer currentRoundNumber = getCurrentRoundNumber(activeRound, rounds);
 
         return new GameSnapshotResponse(
                 game.getId(),
@@ -211,6 +203,25 @@ public class GameService {
                 game.getStartedAt(),
                 game.getFinishedAt()
         );
+    }
+
+    private static @Nullable Integer getCurrentRoundNumber(Optional<Round> activeRound, List<Round> rounds) {
+        Integer currentRoundNumber = null;
+
+        if (activeRound.isPresent()) {
+            currentRoundNumber = activeRound.get().getRoundNumber();
+        } else {
+            for (Round round : rounds) {
+                if (round.getStatus() == RoundStatus.CLOSED) {
+                    Integer roundNumber = round.getRoundNumber();
+
+                    if (currentRoundNumber == null || roundNumber > currentRoundNumber) {
+                        currentRoundNumber = roundNumber;
+                    }
+                }
+            }
+        }
+        return currentRoundNumber;
     }
 
     public CurrentRoundResponse getCurrentRound(Long gameId, String username) {
@@ -252,15 +263,16 @@ public class GameService {
     }
 
     private void requireGameAccess(Long gameId, String username) {
-        requireGameAccess(getGameById(gameId), username);
-    }
-
-    private void requireGameAccess(Game game, String username) {
+        Game game = getGameById(gameId);
         User user = findUserByUsername(username);
+
         boolean isHost = user.getId().equals(game.getHostId());
-        boolean isPlayer = gamePlayerRepository.existsByGameIdAndUserId(game.getId(), user.getId());
+        boolean isPlayer =
+                gamePlayerRepository.existsByGameIdAndUserId(game.getId(), user.getId());
+
         if (!isHost && !isPlayer) {
-            throw new ResponseStatusException(FORBIDDEN, "User is not a participant in this game");
+            throw new ResponseStatusException(
+                    FORBIDDEN, "User is not a participant in this game");
         }
     }
 
