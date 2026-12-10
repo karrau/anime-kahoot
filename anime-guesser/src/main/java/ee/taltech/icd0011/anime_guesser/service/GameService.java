@@ -66,6 +66,7 @@ public class GameService {
         this.roundService = roundService;
     }
 
+    /** Creates a lobby for the named host using the selected anime IDs. */
     @Transactional
     public CreateGameResponse createGame(CreateGameRequest request, String username) {
         User host = findUserByUsername(username);
@@ -91,6 +92,7 @@ public class GameService {
        return new CreateGameResponse(savedGame.getId(), savedGame.getMaxPlayers(), request.animeIds().size(), savedGame.getGameCode(), savedGame.getGameState());
     }
 
+    /** Adds a user to an available lobby identified by its join code. */
     @Transactional
     public JoinGameResponse joinGame(String gameCode, String username) {
         Game game = gameRepository.findByGameCode(gameCode)
@@ -128,6 +130,7 @@ public class GameService {
         return new JoinGameResponse(game.getId(), game.getGameCode(), game.getGameState());
     }
 
+    /** Starts a lobby and activates its first round; only its host may do so. */
     @Transactional
     public void startGame(Long gameId, String username) {
         Game game = getGameById(gameId);
@@ -155,6 +158,7 @@ public class GameService {
         log.info("Game started gameId={} hostId={}", gameId, caller.getId());
     }
 
+    /** Advances the game after the current round; only its host may do so. */
     @Transactional
     public void advanceRound(Long gameId, String username) {
         Game game = getGameById(gameId);
@@ -171,11 +175,13 @@ public class GameService {
         log.debug("Round advanced gameId={} by userId={}", gameId, caller.getId());
     }
 
+    /** Returns participants ordered by score after confirming the user's game access. */
     public List<GamePlayer> leaderboard(Long gameId, String username) {
         requireGameAccess(gameId, username);
         return gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
     }
 
+    /** Builds a game progress snapshot for an authorized participant. */
     public GameSnapshotResponse getGameSnapshot(Long gameId, String username) {
         Game game = getGameById(gameId);
         requireGameAccess(gameId, username);
@@ -224,6 +230,7 @@ public class GameService {
         return currentRoundNumber;
     }
 
+    /** Returns current-round details and answer status for an authorized participant. */
     public CurrentRoundResponse getCurrentRound(Long gameId, String username) {
         Round round = roundService.getActiveRound(gameId);
         User user = findUserByUsername(username);
@@ -252,6 +259,7 @@ public class GameService {
         );
     }
 
+    /** Loads a game by ID, raising 404 when it does not exist. */
     public Game getGameById(Long gameId) {
         return gameRepository.findById(gameId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Game not found"));

@@ -53,6 +53,7 @@ public class RoundService {
         this.defaultDurationSec = defaultDurationSec;
     }
 
+    /** Creates a randomized round for each selected anime. */
     @Transactional
     public void generateRounds(Long gameId, List<Long> animeIds) {
 
@@ -92,6 +93,7 @@ public class RoundService {
         log.info("Rounds generated gameId={} count={}", gameId, shuffledAnimeIds.size());
     }
 
+    /** Closes active rounds whose time limit has elapsed. */
     @Scheduled(fixedDelayString = "${game.round.auto-close-interval-ms:1000}")
     @Transactional
     public void closeExpiredRounds() {
@@ -102,6 +104,7 @@ public class RoundService {
         }
     }
 
+    /** Activates the first generated round for a game. */
     @Transactional
     public void activateFirstRound(Long gameId) {
         List<Round> rounds = roundRepository.findByGameIdOrderByRoundNumberAsc(gameId);
@@ -115,15 +118,18 @@ public class RoundService {
         roundRepository.save(first);
     }
 
+    /** Returns the game's active round, or raises 404 if none is active. */
     public Round getActiveRound(Long gameId) {
         return roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Active round not found"));
     }
 
+    /** Returns all rounds for a game in round-number order. */
     public List<Round> getRoundsByGameId(Long gameId) {
         return roundRepository.findByGameIdOrderByRoundNumberAsc(gameId);
     }
 
+    /** Closes the active round when every player has answered or its timer has expired. */
     @Transactional
     public boolean closeRoundIfEligible(Long gameId) {
         Round activeRound = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE)
@@ -140,6 +146,7 @@ public class RoundService {
         return closeRound(activeRound);
     }
 
+    /** Activates the next pending round, or marks the game finished when none remain. */
     @Transactional
     public void advanceToNextRoundOrFinish(Long gameId) {
         Optional<Round> activeRoundOpt = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE);

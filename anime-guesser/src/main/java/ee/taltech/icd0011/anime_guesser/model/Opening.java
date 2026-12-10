@@ -18,7 +18,7 @@ public class Opening {
     @Id
     private Long id;
 
-    @Column("anime")
+    @Column("anime_id")
     private Long animeId;
 
     private String url;

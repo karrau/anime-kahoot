@@ -25,6 +25,7 @@ public class JwtTokenService {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Creates a signed JWT for the user and authorities with a one-hour expiry. */
     public String createToken(String username, List<String> authorities) {
         Instant now = Instant.now();
         return Jwts.builder()
@@ -36,6 +37,7 @@ public class JwtTokenService {
                 .compact();
     }
 
+    /** Verifies a signed JWT and returns its claims. */
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(key)

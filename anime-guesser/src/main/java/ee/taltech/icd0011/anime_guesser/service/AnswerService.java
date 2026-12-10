@@ -52,6 +52,7 @@ public class AnswerService {
     }
 
 
+    /** Evaluates and stores a player's answer, awarding points when it matches the active anime. */
     @Transactional
     public RoundAnswer submitAnswer(Long gameId, String username, String answerText) {
 

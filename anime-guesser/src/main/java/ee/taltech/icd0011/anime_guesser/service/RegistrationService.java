@@ -20,6 +20,7 @@ public class RegistrationService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    /** Creates a player account after checking username uniqueness and encoding its password. */
     public void register(UserRequest req) {
         if (userDetailsManager.userExists(req.username())) {
             log.warn("Registration failed: username already exists username={}", req.username());

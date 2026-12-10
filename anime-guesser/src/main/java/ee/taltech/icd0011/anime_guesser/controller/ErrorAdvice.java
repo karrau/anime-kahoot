@@ -20,6 +20,7 @@ public class ErrorAdvice {
     private static final Logger LOG = LoggerFactory.getLogger(ErrorAdvice.class.getName());
 
     //Vigane request body
+    /** Converts unreadable request bodies into a client-facing 400 response. */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> handleInvalidBody(HttpMessageNotReadableException ex) {
@@ -29,6 +30,7 @@ public class ErrorAdvice {
 
 
     //@Valid valideerimise püüdmine
+    /** Converts bean validation failures into a list of field-level errors. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ValidationErrors handleValidationErrors(MethodArgumentNotValidException e) {
@@ -43,6 +45,7 @@ public class ErrorAdvice {
     }
 
     //Kõik muud püüdmata vead
+    /** Logs unhandled exceptions and returns a generic 500 response. */
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Map<String, String> handleInternalServerError(Exception ex) {

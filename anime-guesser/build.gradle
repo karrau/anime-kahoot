@@ -25,6 +25,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.security:spring-security-oauth2-resource-server:7.1.1'
 	implementation 'org.springframework.security:spring-security-oauth2-jose:7.1.1'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
 
 
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'

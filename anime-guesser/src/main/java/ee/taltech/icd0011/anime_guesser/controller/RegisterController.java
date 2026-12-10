@@ -8,8 +8,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
+@Tag(name = "Authentication", description = "Register accounts and obtain JWT access tokens")
 public class RegisterController {
     private final RegistrationService registrationService;
 
@@ -18,6 +22,10 @@ public class RegisterController {
     }
 
     @PostMapping("/api/register")
+    @Operation(summary = "Register a user", description = "Creates a user account. Usernames must be 2–20 characters and passwords 4–20 characters.")
+    @ApiResponse(responseCode = "201", description = "Account created")
+    @ApiResponse(responseCode = "400", description = "Request validation failed")
+    @ApiResponse(responseCode = "409", description = "Username already exists")
     @ResponseStatus(HttpStatus.CREATED)
     public void register(@RequestBody @Valid UserRequest request) {
         registrationService.register(request);

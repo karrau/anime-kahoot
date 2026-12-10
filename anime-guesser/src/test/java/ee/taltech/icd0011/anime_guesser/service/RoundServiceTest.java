@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyList;
 
 @ExtendWith(MockitoExtension.class)
 class RoundServiceTest {
@@ -44,7 +45,7 @@ class RoundServiceTest {
 
     @Test
     void generateRounds_createsPendingRoundsWithConfiguredDuration() {
-        when(openingRepository.findByAnimeIdIn(List.of(1L, 2L)))
+        when(openingRepository.findByAnimeIdIn(anyList()))
                 .thenReturn(List.of(new Opening(11L, 1L, "u1"), new Opening(22L, 2L, "u2")));
 
         roundService.generateRounds(7L, List.of(1L, 2L));

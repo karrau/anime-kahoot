@@ -10,11 +10,15 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 import java.util.Map;
 
 @RestController
+@Tag(name = "Authentication", description = "Register accounts and obtain JWT access tokens")
 public class LoginController {
 
     private final AuthenticationManager authenticationManager;
@@ -27,6 +31,9 @@ public class LoginController {
 
 
     @PostMapping("/api/login")
+    @Operation(summary = "Log in", description = "Authenticates a user and returns a JWT bearer token, valid for one hour.")
+    @ApiResponse(responseCode = "200", description = "Login succeeded; response contains the access token")
+    @ApiResponse(responseCode = "401", description = "Username or password is incorrect")
     public Map<String, String> login(@RequestBody LoginRequest request) {
         Authentication auth = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.username(), request.password())

@@ -19,7 +19,6 @@ public class Anime {
     @Id
     private Long id;
 
-    @Column("anime_name")
     private String animeName;
 
 }
