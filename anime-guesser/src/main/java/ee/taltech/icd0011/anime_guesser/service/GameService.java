@@ -13,12 +13,7 @@ import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
 import ee.taltech.icd0011.anime_guesser.model.Opening;
 import ee.taltech.icd0011.anime_guesser.model.Round;
 import ee.taltech.icd0011.anime_guesser.model.User;
-import ee.taltech.icd0011.anime_guesser.repository.AnimeRepository;
-import ee.taltech.icd0011.anime_guesser.repository.GameRepository;
-import ee.taltech.icd0011.anime_guesser.repository.GamePlayerRepository;
-import ee.taltech.icd0011.anime_guesser.repository.OpeningRepository;
-import ee.taltech.icd0011.anime_guesser.repository.RoundAnswerRepository;
-import ee.taltech.icd0011.anime_guesser.repository.UserRepository;
+import ee.taltech.icd0011.anime_guesser.repository.*;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -47,6 +42,8 @@ public class GameService {
     private final RoundAnswerRepository roundAnswerRepository;
     private final RoundService roundService;
 
+    private final RoundRepository roundRepository;
+
 
     public GameService(
             GameRepository gameRepository,
@@ -55,7 +52,7 @@ public class GameService {
             UserRepository userRepository,
             GamePlayerRepository gamePlayerRepository,
             RoundAnswerRepository roundAnswerRepository,
-            RoundService roundService
+            RoundService roundService, RoundRepository roundRepository
     ) {
         this.gameRepository = gameRepository;
         this.animeRepository = animeRepository;
@@ -64,6 +61,7 @@ public class GameService {
         this.gamePlayerRepository = gamePlayerRepository;
         this.roundAnswerRepository = roundAnswerRepository;
         this.roundService = roundService;
+        this.roundRepository = roundRepository;
     }
 
     /** Creates a lobby for the named host using the selected anime IDs. */
@@ -79,9 +77,10 @@ public class GameService {
         game.setMaxPlayers(request.maxPlayers());
         game.setCreatedAt(LocalDateTime.now());
 
-        Set<GameAnime> gameAnimes = request.animeIds().stream()
-                .map(GameAnime::new)
-                .collect(Collectors.toSet());
+        Set<GameAnime> gameAnimes = new HashSet<>();
+        for (Long animeId : request.animeIds()) {
+            gameAnimes.add(new GameAnime(animeId));
+        }
         game.setGameAnimeIds(gameAnimes);
 
        Game savedGame = gameRepository.save(game);
@@ -118,7 +117,7 @@ public class GameService {
             throw new ResponseStatusException(CONFLICT, "User has already joined this game");
         }
 
-         GamePlayer gamePlayer = new GamePlayer();
+        GamePlayer gamePlayer = new GamePlayer();
         gamePlayer.setGameId(game.getId());
         gamePlayer.setUserId(user.getId());
         gamePlayer.setScore(0);
@@ -143,9 +142,10 @@ public class GameService {
             throw new ResponseStatusException(CONFLICT, "Only lobby game can be started");
         }
 
-        List<Long> animeIds = game.getGameAnimeIds().stream()
-                .map(GameAnime::getAnimeId)
-                .toList();
+        List<Long> animeIds = new ArrayList<>();
+        for (GameAnime gameAnime : game.getGameAnimeIds()) {
+            animeIds.add(gameAnime.getAnimeId());
+        }
 
         validateAnimeSelection(animeIds);
         roundService.generateRounds(game.getId(), animeIds);
@@ -181,54 +181,19 @@ public class GameService {
         return gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
     }
 
-    /** Builds a game progress snapshot for an authorized participant. */
+    /** Builds game progress snapshot for an authorized participant. */
     public GameSnapshotResponse getGameSnapshot(Long gameId, String username) {
         Game game = getGameById(gameId);
         requireGameAccess(gameId, username);
-        List<Round> rounds = roundService.getRoundsByGameId(gameId);
-
-        int totalRounds = rounds.size();
-        Optional<Round> activeRound = rounds.stream()
-                .filter(round -> round.getStatus() == RoundStatus.ACTIVE)
-                .findFirst();
-
-
-        Integer currentRoundNumber = getCurrentRoundNumber(activeRound, rounds);
 
         return new GameSnapshotResponse(
-                game.getId(),
                 game.getGameCode(),
                 game.getGameState(),
-                game.getHostId(),
                 game.getMaxPlayers(),
-                gamePlayerRepository.countByGameId(gameId),
-                totalRounds,
-                currentRoundNumber,
-                activeRound.isPresent(),
-                game.getCreatedAt(),
-                game.getStartedAt(),
-                game.getFinishedAt()
+                gamePlayerRepository.countByGameId(gameId)
         );
     }
 
-    private static @Nullable Integer getCurrentRoundNumber(Optional<Round> activeRound, List<Round> rounds) {
-        Integer currentRoundNumber = null;
-
-        if (activeRound.isPresent()) {
-            currentRoundNumber = activeRound.get().getRoundNumber();
-        } else {
-            for (Round round : rounds) {
-                if (round.getStatus() == RoundStatus.CLOSED) {
-                    Integer roundNumber = round.getRoundNumber();
-
-                    if (currentRoundNumber == null || roundNumber > currentRoundNumber) {
-                        currentRoundNumber = roundNumber;
-                    }
-                }
-            }
-        }
-        return currentRoundNumber;
-    }
 
     /** Returns current-round details and answer status for an authorized participant. */
     public CurrentRoundResponse getCurrentRound(Long gameId, String username) {

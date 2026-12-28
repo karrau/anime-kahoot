@@ -151,11 +151,6 @@ public class RoundService {
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Active round not found"));
     }
 
-    /** Returns all rounds for a game in round-number order. */
-    public List<Round> getRoundsByGameId(Long gameId) {
-        return roundRepository.findByGameIdOrderByRoundNumberAsc(gameId);
-    }
-
     /** Closes the active round when every player has answered or its timer has expired. */
     @Transactional
     public boolean closeRoundIfEligible(Long gameId) {

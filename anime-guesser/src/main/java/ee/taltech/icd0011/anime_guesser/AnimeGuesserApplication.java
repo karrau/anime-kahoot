@@ -9,6 +9,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import java.sql.SQLOutput;
 
 @SpringBootApplication
+//for  the closeExpiredRounds method to work
 @EnableScheduling
 public class AnimeGuesserApplication {
 
