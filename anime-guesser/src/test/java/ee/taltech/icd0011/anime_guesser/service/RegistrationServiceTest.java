@@ -1,6 +1,6 @@
 package ee.taltech.icd0011.anime_guesser.service;
 
-import ee.taltech.icd0011.anime_guesser.dto.UserRequest;
+import ee.taltech.icd0011.anime_guesser.dto.RegisterRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,7 +28,7 @@ class RegistrationServiceTest {
         when(userDetailsManager.userExists("sakura")).thenReturn(false);
         when(passwordEncoder.encode("pass1234")).thenReturn("hashed-password");
 
-        registrationService.register(new UserRequest("sakura", "pass1234"));
+        registrationService.register(new RegisterRequest("sakura", "pass1234"));
 
         verify(userDetailsManager).createUser(argThat(user -> user.getUsername().equals("sakura")
                 && user.getPassword().equals("hashed-password")
@@ -39,7 +39,7 @@ class RegistrationServiceTest {
     void register_rejectsExistingUsername() {
         when(userDetailsManager.userExists("sakura")).thenReturn(true);
 
-        assertThatThrownBy(() -> registrationService.register(new UserRequest("sakura", "pass1234")))
+        assertThatThrownBy(() -> registrationService.register(new RegisterRequest("sakura", "pass1234")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Username already exists");
         verify(userDetailsManager, never()).createUser(org.mockito.ArgumentMatchers.any());

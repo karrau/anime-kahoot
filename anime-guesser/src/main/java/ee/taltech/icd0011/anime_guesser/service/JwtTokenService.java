@@ -36,13 +36,4 @@ public class JwtTokenService {
                 .signWith(key)
                 .compact();
     }
-
-    /** Verifies a signed JWT and returns its claims. */
-    public Claims parseToken(String token) {
-        return Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
 }

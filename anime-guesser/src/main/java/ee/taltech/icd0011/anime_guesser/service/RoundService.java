@@ -43,7 +43,7 @@ public class RoundService {
             RoundAnswerRepository roundAnswerRepository,
             GamePlayerRepository gamePlayerRepository,
             GameRepository gameRepository,
-            @Value("${game.round.duration-sec:30}") int defaultDurationSec
+            @Value("${game.round.duration-sec}") int defaultDurationSec
     ) {
         this.roundRepository = roundRepository;
         this.openingRepository = openingRepository;
@@ -53,7 +53,8 @@ public class RoundService {
         this.defaultDurationSec = defaultDurationSec;
     }
 
-    /** Creates a randomized round for each selected anime. */
+    /** Creates a randomized round for a game for each selected anime.
+     * Transactional because if something fails everything gets discarded */
     @Transactional
     public void generateRounds(Long gameId, List<Long> animeIds) {
 
@@ -93,17 +94,6 @@ public class RoundService {
         log.info("Rounds generated gameId={} count={}", gameId, shuffledAnimeIds.size());
     }
 
-    /** Closes active rounds whose time limit has elapsed. */
-    @Scheduled(fixedDelayString = "${game.round.auto-close-interval-ms:1000}")
-    @Transactional
-    public void closeExpiredRounds() {
-        LocalDateTime now = LocalDateTime.now();
-        List<Round> expiredRounds = roundRepository.findExpiredActiveRounds(now);
-        for (Round expiredRound : expiredRounds) {
-            roundRepository.closeRoundIfActive(expiredRound.getId(), now);
-        }
-    }
-
     /** Activates the first generated round for a game. */
     @Transactional
     public void activateFirstRound(Long gameId) {
@@ -117,6 +107,43 @@ public class RoundService {
         first.setStartedAt(LocalDateTime.now());
         roundRepository.save(first);
     }
+
+    /** Activates the next pending round, or marks the game finished when none remain. */
+    @Transactional
+    public void advanceToNextRoundOrFinish(Long gameId) {
+        Optional<Round> activeRoundOpt = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE);
+        if (activeRoundOpt.isPresent()) {
+            throw new ResponseStatusException(CONFLICT, "Current round must be closed before next round");
+        }
+
+        Optional<Round> nextPendingRoundOpt = roundRepository.findFirstPendingRound(gameId);
+        if (nextPendingRoundOpt.isPresent()) {
+            Round nextPendingRound = nextPendingRoundOpt.get();
+            int activatedRows = roundRepository.activatePendingRound(nextPendingRound.getId(), LocalDateTime.now());
+            if (activatedRows == 0) {
+                throw new ResponseStatusException(CONFLICT, "Next round could not be activated");
+            }
+            return;
+        }
+
+        int finishedRows = gameRepository.finishGameIfInProgress(gameId, LocalDateTime.now());
+        if (finishedRows == 0) {
+            throw new ResponseStatusException(CONFLICT, "Game is not in progress");
+        }
+    }
+
+    /** Closes active rounds whose time limit has elapsed by checking every second for round that have expired **/
+    @Scheduled(fixedDelayString = "${game.round.auto-close-interval-ms:1000}")
+    @Transactional
+    public void closeExpiredRounds() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Round> expiredRounds = roundRepository.findExpiredActiveRounds(now);
+        for (Round expiredRound : expiredRounds) {
+            roundRepository.closeRoundIfActive(expiredRound.getId(), now);
+        }
+    }
+
+
 
     /** Returns the game's active round, or raises 404 if none is active. */
     public Round getActiveRound(Long gameId) {
@@ -146,29 +173,7 @@ public class RoundService {
         return closeRound(activeRound);
     }
 
-    /** Activates the next pending round, or marks the game finished when none remain. */
-    @Transactional
-    public void advanceToNextRoundOrFinish(Long gameId) {
-        Optional<Round> activeRoundOpt = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE);
-        if (activeRoundOpt.isPresent()) {
-            throw new ResponseStatusException(CONFLICT, "Current round must be closed before next round");
-        }
 
-        Optional<Round> nextPendingRoundOpt = roundRepository.findFirstPendingRound(gameId);
-        if (nextPendingRoundOpt.isPresent()) {
-            Round nextPendingRound = nextPendingRoundOpt.get();
-            int activatedRows = roundRepository.activatePendingRound(nextPendingRound.getId(), LocalDateTime.now());
-            if (activatedRows == 0) {
-                throw new ResponseStatusException(CONFLICT, "Next round could not be activated");
-            }
-            return;
-        }
-
-        int finishedRows = gameRepository.finishGameIfInProgress(gameId, LocalDateTime.now());
-        if (finishedRows == 0) {
-            throw new ResponseStatusException(CONFLICT, "Game is not in progress");
-        }
-    }
 
     private boolean isRoundClosable(Round round, Long gameId) {
         long playerCount = gamePlayerRepository.countByGameId(gameId);

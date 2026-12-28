@@ -1,6 +1,6 @@
 package ee.taltech.icd0011.anime_guesser.controller;
 
-import ee.taltech.icd0011.anime_guesser.dto.UserRequest;
+import ee.taltech.icd0011.anime_guesser.dto.RegisterRequest;
 import ee.taltech.icd0011.anime_guesser.service.RegistrationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -27,7 +27,7 @@ public class RegisterController {
     @ApiResponse(responseCode = "400", description = "Request validation failed")
     @ApiResponse(responseCode = "409", description = "Username already exists")
     @ResponseStatus(HttpStatus.CREATED)
-    public void register(@RequestBody @Valid UserRequest request) {
+    public void register(@RequestBody @Valid RegisterRequest request) {
         registrationService.register(request);
     }
 }

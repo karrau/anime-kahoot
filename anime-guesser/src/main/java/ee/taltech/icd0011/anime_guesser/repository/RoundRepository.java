@@ -49,6 +49,7 @@ public interface RoundRepository extends CrudRepository<Round, Long> {
     int activatePendingRound(@Param("roundId") Long roundId,
                              @Param("startedAt") LocalDateTime startedAt);
 
+    /** make_interval because you cant add integer to datetime so you add an inteval of 00:00:30 **/
     @Query("""
     SELECT *
     FROM round

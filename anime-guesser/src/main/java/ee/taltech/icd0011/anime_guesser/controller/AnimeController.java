@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -30,8 +31,12 @@ public class AnimeController {
     @ApiResponse(responseCode = "200", description = "Anime list returned")
     @ApiResponse(responseCode = "401", description = "Authentication is required")
     public List<Map<String, Object>> list() {
-        return ((List<Anime>) animeRepository.findAll()).stream()
-                .map(a -> Map.<String, Object>of("id", a.getId(), "name", a.getAnimeName()))
-                .toList();
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (Anime a : animeRepository.findAll()) {
+            result.add(Map.of("id", a.getId(), "name", a.getAnimeName()));
+        }
+
+        return result;
     }
 }

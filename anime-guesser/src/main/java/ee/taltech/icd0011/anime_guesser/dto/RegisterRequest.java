@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "New user account details")
-public record UserRequest (
+public record RegisterRequest(
         @Schema(description = "Unique username, 2–20 characters", example = "animefan", minLength = 2, maxLength = 20)
         @NotBlank
         @Size(min = 2, max = 20)

@@ -14,6 +14,7 @@ public interface GameRepository extends CrudRepository<Game,Long> {
 
     Optional<Game> findByGameCode(String gameCode);
 
+    /** @Modifying here to update rows and to check rowcount of changed rows**/
     @Modifying
     @Query("""
     UPDATE game
