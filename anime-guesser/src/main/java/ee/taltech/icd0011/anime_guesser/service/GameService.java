@@ -1,7 +1,6 @@
 package ee.taltech.icd0011.anime_guesser.service;
 
 import ee.taltech.icd0011.anime_guesser.constants.GameState;
-import ee.taltech.icd0011.anime_guesser.constants.RoundStatus;
 import ee.taltech.icd0011.anime_guesser.dto.CurrentRoundResponse;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
@@ -15,7 +14,6 @@ import ee.taltech.icd0011.anime_guesser.model.Round;
 import ee.taltech.icd0011.anime_guesser.model.User;
 import ee.taltech.icd0011.anime_guesser.repository.*;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,7 +21,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
@@ -42,7 +39,6 @@ public class GameService {
     private final RoundAnswerRepository roundAnswerRepository;
     private final RoundService roundService;
 
-    private final RoundRepository roundRepository;
 
 
     public GameService(
@@ -52,7 +48,7 @@ public class GameService {
             UserRepository userRepository,
             GamePlayerRepository gamePlayerRepository,
             RoundAnswerRepository roundAnswerRepository,
-            RoundService roundService, RoundRepository roundRepository
+            RoundService roundService
     ) {
         this.gameRepository = gameRepository;
         this.animeRepository = animeRepository;
@@ -61,7 +57,6 @@ public class GameService {
         this.gamePlayerRepository = gamePlayerRepository;
         this.roundAnswerRepository = roundAnswerRepository;
         this.roundService = roundService;
-        this.roundRepository = roundRepository;
     }
 
     /** Creates a lobby for the named host using the selected anime IDs. */
@@ -75,7 +70,6 @@ public class GameService {
         game.setGameCode(createUniqueGameCode());
         game.setGameState(GameState.LOBBY);
         game.setMaxPlayers(request.maxPlayers());
-        game.setCreatedAt(LocalDateTime.now());
 
         Set<GameAnime> gameAnimes = new HashSet<>();
         for (Long animeId : request.animeIds()) {
@@ -121,7 +115,6 @@ public class GameService {
         gamePlayer.setGameId(game.getId());
         gamePlayer.setUserId(user.getId());
         gamePlayer.setScore(0);
-        gamePlayer.setJoinedAt(LocalDateTime.now());
         gamePlayerRepository.save(gamePlayer);
 
         log.info("Player joined gameId={} userId={} gameCode={}", game.getId(), user.getId(), game.getGameCode());
@@ -213,12 +206,7 @@ public class GameService {
                 round.getRoundNumber(),
                 round.getStatus(),
                 round.getPoints(),
-                round.getDurationSec(),
-                round.getStartedAt(),
-                round.getEndedAt(),
                 endsAt,
-                round.getAnimeId(),
-                round.getOpeningId(),
                 opening.getUrl(),
                 answerSubmitted
         );

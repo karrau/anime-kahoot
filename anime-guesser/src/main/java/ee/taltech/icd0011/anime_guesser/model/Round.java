@@ -57,6 +57,4 @@ public class Round {
     @Column("started_at")
     private LocalDateTime startedAt;
 
-    @Column("ended_at")
-    private LocalDateTime endedAt;
 }

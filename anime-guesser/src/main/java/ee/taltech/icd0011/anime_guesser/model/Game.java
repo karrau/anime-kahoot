@@ -42,9 +42,6 @@ public class Game {
     @MappedCollection(idColumn = "game_id")
     private Set<GameAnime> gameAnimeIds = new HashSet<>();
 
-    private LocalDateTime createdAt;
     private LocalDateTime startedAt;
-    private LocalDateTime finishedAt;
-
 
 }

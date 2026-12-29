@@ -19,13 +19,11 @@ public interface RoundRepository extends CrudRepository<Round, Long> {
     @Modifying
     @Query("""
     UPDATE round
-    SET status = 'CLOSED',
-        ended_at = :endedAt
+    SET status = 'CLOSED'
     WHERE id = :roundId
       AND status = 'ACTIVE'
     """)
-    int closeRoundIfActive(@Param("roundId") Long roundId,
-                           @Param("endedAt") LocalDateTime endedAt);
+    int closeRoundIfActive(@Param("roundId") Long roundId);
 
     @Query("""
     SELECT *
@@ -41,8 +39,7 @@ public interface RoundRepository extends CrudRepository<Round, Long> {
     @Query("""
     UPDATE round
     SET status = 'ACTIVE',
-        started_at = :startedAt,
-        ended_at = NULL
+        started_at = :startedAt
     WHERE id = :roundId
       AND status = 'PENDING'
     """)

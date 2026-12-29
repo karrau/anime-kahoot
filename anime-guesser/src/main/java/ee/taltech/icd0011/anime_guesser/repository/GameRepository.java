@@ -6,7 +6,6 @@ import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface GameRepository extends CrudRepository<Game,Long> {
@@ -18,11 +17,9 @@ public interface GameRepository extends CrudRepository<Game,Long> {
     @Modifying
     @Query("""
     UPDATE game
-    SET game_state = 'FINISHED',
-        finished_at = :finishedAt
+    SET game_state = 'FINISHED'
     WHERE id = :gameId
       AND game_state = 'IN_PROGRESS'
     """)
-    int finishGameIfInProgress(@Param("gameId") Long gameId,
-                               @Param("finishedAt") LocalDateTime finishedAt);
+    int finishGameIfInProgress(@Param("gameId") Long gameId);
 }

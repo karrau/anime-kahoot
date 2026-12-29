@@ -8,8 +8,6 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.LocalDateTime;
-
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -26,6 +24,4 @@ public class GamePlayer {
 
     private Integer score;
 
-    @Column("joined_at")
-    private LocalDateTime joinedAt;
 }

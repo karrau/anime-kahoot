@@ -94,9 +94,7 @@ public class AnswerService {
         RoundAnswer roundAnswer = RoundAnswer.builder()
                 .roundId(activeRound.getId())
                 .userId(user.getId())
-                .answerText(answerText)
                 .isCorrect(isCorrect)
-                .submittedAt(now)
                 .awardedPoints(awardedPoints)
                 .build();
 

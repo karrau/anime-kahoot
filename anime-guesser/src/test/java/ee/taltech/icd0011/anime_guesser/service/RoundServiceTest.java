@@ -96,10 +96,10 @@ class RoundServiceTest {
         when(roundRepository.findByGameIdAndStatus(7L, RoundStatus.ACTIVE)).thenReturn(Optional.of(active));
         when(gamePlayerRepository.countByGameId(7L)).thenReturn(2L);
         when(roundAnswerRepository.countByRoundId(3L)).thenReturn(2L);
-        when(roundRepository.closeRoundIfActive(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.any())).thenReturn(1);
+        when(roundRepository.closeRoundIfActive(3L)).thenReturn(1);
 
         assertThat(roundService.closeRoundIfEligible(7L)).isTrue();
-        verify(roundRepository).closeRoundIfActive(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.any());
+        verify(roundRepository).closeRoundIfActive(3L);
     }
 
     @Test
@@ -138,10 +138,10 @@ class RoundServiceTest {
     void advanceToNextRoundOrFinish_finishesGameAfterLastRound() {
         when(roundRepository.findByGameIdAndStatus(7L, RoundStatus.ACTIVE)).thenReturn(Optional.empty());
         when(roundRepository.findFirstPendingRound(7L)).thenReturn(Optional.empty());
-        when(gameRepository.finishGameIfInProgress(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.any())).thenReturn(1);
+        when(gameRepository.finishGameIfInProgress(7L)).thenReturn(1);
 
         roundService.advanceToNextRoundOrFinish(7L);
 
-        verify(gameRepository).finishGameIfInProgress(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.any());
+        verify(gameRepository).finishGameIfInProgress(7L);
     }
 }

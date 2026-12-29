@@ -51,7 +51,6 @@ class PostgresRepositoryIntegrationTest {
         game.setGameCode(uniqueGameCode());
         game.setGameState(GameState.IN_PROGRESS);
         game.setMaxPlayers(6);
-        game.setCreatedAt(LocalDateTime.now());
         game.setStartedAt(LocalDateTime.now());
         game.setGameAnimeIds(Set.of(new GameAnime(anime.getId())));
 
@@ -73,7 +72,6 @@ class PostgresRepositoryIntegrationTest {
         game.setGameCode(uniqueGameCode());
         game.setGameState(GameState.IN_PROGRESS);
         game.setMaxPlayers(4);
-        game.setCreatedAt(LocalDateTime.now());
         Game savedGame = gameRepository.save(game);
 
         Round expired = Round.builder()

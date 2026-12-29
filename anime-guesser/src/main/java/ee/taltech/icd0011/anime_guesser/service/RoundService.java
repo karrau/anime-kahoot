@@ -126,7 +126,7 @@ public class RoundService {
             return;
         }
 
-        int finishedRows = gameRepository.finishGameIfInProgress(gameId, LocalDateTime.now());
+        int finishedRows = gameRepository.finishGameIfInProgress(gameId);
         if (finishedRows == 0) {
             throw new ResponseStatusException(CONFLICT, "Game is not in progress");
         }
@@ -139,7 +139,7 @@ public class RoundService {
         LocalDateTime now = LocalDateTime.now();
         List<Round> expiredRounds = roundRepository.findExpiredActiveRounds(now);
         for (Round expiredRound : expiredRounds) {
-            roundRepository.closeRoundIfActive(expiredRound.getId(), now);
+            roundRepository.closeRoundIfActive(expiredRound.getId());
         }
     }
 
@@ -189,6 +189,6 @@ public class RoundService {
     }
 
     private boolean closeRound(Round round) {
-        return roundRepository.closeRoundIfActive(round.getId(), LocalDateTime.now()) > 0;
+        return roundRepository.closeRoundIfActive(round.getId()) > 0;
     }
 }
