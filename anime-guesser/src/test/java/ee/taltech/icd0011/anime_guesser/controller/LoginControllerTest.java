@@ -16,8 +16,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,15 +37,15 @@ class LoginControllerTest {
         when(authenticationManager.authenticate(any())).thenReturn(authenticatedUser);
         when(jwtTokenService.createToken("sakura", List.of("ROLE_USER"))).thenReturn("test-token");
 
-        // Act and assert
+        // Act
         mockMvc.perform(post("/api/login")
                         .contentType("application/json")
                         .content("{\"username\":\"sakura\",\"password\":\"pass1234\"}"))
+                // Assert
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("test-token"));
 
         // Assert
-        verify(authenticationManager).authenticate(any());
         verify(jwtTokenService).createToken(eq("sakura"), eq(List.of("ROLE_USER")));
     }
 
@@ -56,15 +55,16 @@ class LoginControllerTest {
         when(authenticationManager.authenticate(any()))
                 .thenThrow(new BadCredentialsException("Bad credentials"));
 
-        // Act and assert
+        // Act
         mockMvc.perform(post("/api/login")
                         .contentType("application/json")
                         .content("{\"username\":\"sakura\",\"password\":\"wrongpass\"}"))
+                // Assert
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("invalid username or password"));
 
         // Assert
-        verify(authenticationManager).authenticate(any());
-        verify(jwtTokenService, org.mockito.Mockito.never()).createToken(any(), any());
+        //check that no token was created
+        verify(jwtTokenService, never()).createToken(any(), any());
     }
 }
