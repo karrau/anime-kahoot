@@ -6,6 +6,7 @@ import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
+import ee.taltech.icd0011.anime_guesser.dto.PlayerRoundAnswerStatusResponse;
 import ee.taltech.icd0011.anime_guesser.model.Game;
 import ee.taltech.icd0011.anime_guesser.model.GameAnime;
 import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
@@ -71,11 +72,11 @@ public class GameService {
         game.setGameState(GameState.LOBBY);
         game.setMaxPlayers(request.maxPlayers());
 
-        Set<GameAnime> gameAnimes = new HashSet<>();
+        Set<GameAnime> gameAnime = new HashSet<>();
         for (Long animeId : request.animeIds()) {
-            gameAnimes.add(new GameAnime(animeId));
+            gameAnime.add(new GameAnime(animeId));
         }
-        game.setGameAnimeIds(gameAnimes);
+        game.setGameAnimeIds(gameAnime);
 
        Game savedGame = gameRepository.save(game);
 
@@ -168,6 +169,34 @@ public class GameService {
         log.debug("Round advanced gameId={} by userId={}", gameId, caller.getId());
     }
 
+    /** Force-closes the current round; only the host may do this. */
+    @Transactional
+    public void forceCloseRound(Long gameId, String username) {
+        Game game = getGameById(gameId);
+        User caller = findUserByUsername(username);
+        if (!caller.getId().equals(game.getHostId())) {
+            throw new ResponseStatusException(FORBIDDEN, "Only host can close the round");
+        }
+        if (game.getGameState() != GameState.IN_PROGRESS) {
+            throw new ResponseStatusException(CONFLICT, "Game is not in progress");
+        }
+        roundService.forceCloseActiveRound(gameId);
+    }
+
+    /** Returns each participant's answer state for the active round; only the host may view it. */
+    public List<PlayerRoundAnswerStatusResponse> getRoundAnswerStatuses(Long gameId, String username) {
+        Game game = getGameById(gameId);
+        User caller = findUserByUsername(username);
+        if (!caller.getId().equals(game.getHostId())) {
+            throw new ResponseStatusException(FORBIDDEN, "Only host can view round answer status");
+        }
+        Round activeRound = roundService.getActiveRound(gameId);
+        return gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId).stream()
+                .map(player -> new PlayerRoundAnswerStatusResponse(player.getUserId(),
+                        roundAnswerRepository.existsByRoundIdAndUserId(activeRound.getId(), player.getUserId())))
+                .toList();
+    }
+
     /** Returns participants ordered by score after confirming the user's game access. */
     public List<GamePlayer> leaderboard(Long gameId, String username) {
         requireGameAccess(gameId, username);
@@ -192,6 +221,9 @@ public class GameService {
     public CurrentRoundResponse getCurrentRound(Long gameId, String username) {
         Round round = roundService.getActiveRound(gameId);
         User user = findUserByUsername(username);
+        if (!gamePlayerRepository.existsByGameIdAndUserId(gameId, user.getId())) {
+            throw new ResponseStatusException(FORBIDDEN, "Not a participant in this game");
+        }
         Opening opening = openingRepository.findById(round.getOpeningId())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Opening not found"));
 
@@ -252,10 +284,6 @@ public class GameService {
     }
 
     private String createUniqueGameCode() {
-        String code;
-        do {
-            code = String.valueOf(ThreadLocalRandom.current().nextInt(1000, 10000));
-        } while (gameRepository.existsByGameCode(code));
-        return code;
+        return String.valueOf(ThreadLocalRandom.current().nextInt(1000, 10000));
     }
 }

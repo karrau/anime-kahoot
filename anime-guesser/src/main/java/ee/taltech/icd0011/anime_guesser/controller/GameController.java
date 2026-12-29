@@ -7,6 +7,7 @@ import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
+import ee.taltech.icd0011.anime_guesser.dto.PlayerRoundAnswerStatusResponse;
 import ee.taltech.icd0011.anime_guesser.dto.LeaderboardEntryResponse;
 
 import ee.taltech.icd0011.anime_guesser.dto.SubmitAnswerRequest;
@@ -14,7 +15,6 @@ import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
 import ee.taltech.icd0011.anime_guesser.model.RoundAnswer;
 import ee.taltech.icd0011.anime_guesser.service.AnswerService;
 import ee.taltech.icd0011.anime_guesser.service.GameService;
-import ee.taltech.icd0011.anime_guesser.service.RoundService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,12 +40,10 @@ import java.util.List;
 public class GameController {
 
     private final GameService gameService;
-    private final RoundService roundService;
     private final AnswerService answerService;
 
-    public GameController(GameService gameService, RoundService roundService, AnswerService answerService) {
+    public GameController(GameService gameService, AnswerService answerService) {
         this.gameService = gameService;
-        this.roundService = roundService;
         this.answerService = answerService;
     }
 
@@ -104,13 +102,14 @@ public class GameController {
     }
 
     @PostMapping("/{id}/round/close")
-    @Operation(summary = "Close the active round", description = "Closes a round once all players have answered or its timer has expired.")
+    @Operation(summary = "Force-close the active round", description = "Immediately closes the active round. Only the host may do this.")
     @ApiResponse(responseCode = "200", description = "Round closed")
+    @ApiResponse(responseCode = "403", description = "Only the host can close the round")
     @ApiResponse(responseCode = "401", description = "Authentication is required")
-    @ApiResponse(responseCode = "409", description = "Round is not eligible to close yet")
-    public ResponseEntity<Void> closeRound(@PathVariable("id") Long gameId) {
-        boolean closed = roundService.closeRoundIfEligible(gameId);
-        return closed ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.CONFLICT).build();
+    @ApiResponse(responseCode = "409", description = "There is no active round to close")
+    public ResponseEntity<Void> closeRound(@PathVariable("id") Long gameId, Authentication authentication) {
+        gameService.forceCloseRound(gameId, authentication.getName());
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{id}/round/next")
@@ -157,5 +156,17 @@ public class GameController {
             Authentication authentication
     ) {
         return gameService.getCurrentRound(gameId, authentication.getName());
+    }
+
+    @GetMapping("/{id}/round/current/answers")
+    @Operation(summary = "Get current round answer status", description = "Returns whether each participant has answered. Only the host may view this information.")
+    @ApiResponse(responseCode = "200", description = "Answer statuses returned")
+    @ApiResponse(responseCode = "403", description = "Only the host can view answer statuses")
+    @ApiResponse(responseCode = "404", description = "Game or active round was not found")
+    public List<PlayerRoundAnswerStatusResponse> currentRoundAnswerStatuses(
+            @PathVariable("id") Long gameId,
+            Authentication authentication
+    ) {
+        return gameService.getRoundAnswerStatuses(gameId, authentication.getName());
     }
 }

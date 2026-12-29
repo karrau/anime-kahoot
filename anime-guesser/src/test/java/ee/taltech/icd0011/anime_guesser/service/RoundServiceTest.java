@@ -45,11 +45,14 @@ class RoundServiceTest {
 
     @Test
     void generateRounds_createsPendingRoundsWithConfiguredDuration() {
+        // Arrange
         when(openingRepository.findByAnimeIdIn(anyList()))
                 .thenReturn(List.of(new Opening(11L, 1L, "u1"), new Opening(22L, 2L, "u2")));
 
+        // Act
         roundService.generateRounds(7L, List.of(1L, 2L));
 
+        // Assert
         ArgumentCaptor<Round> captor = ArgumentCaptor.forClass(Round.class);
         verify(roundRepository, org.mockito.Mockito.times(2)).save(captor.capture());
         assertThat(captor.getAllValues()).extracting(Round::getGameId).containsOnly(7L);
@@ -62,8 +65,10 @@ class RoundServiceTest {
 
     @Test
     void generateRounds_rejectsAnimeWithoutOpening() {
+        // Arrange
         when(openingRepository.findByAnimeIdIn(List.of(1L))).thenReturn(List.of());
 
+        // Act and assert
         assertThatThrownBy(() -> roundService.generateRounds(7L, List.of(1L)))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Opening missing for anime 1");
@@ -71,11 +76,14 @@ class RoundServiceTest {
 
     @Test
     void activateFirstRound_marksFirstRoundActive() {
+        // Arrange
         Round first = Round.builder().id(1L).roundNumber(1).status(RoundStatus.PENDING).build();
         when(roundRepository.findByGameIdOrderByRoundNumberAsc(7L)).thenReturn(List.of(first));
 
+        // Act
         roundService.activateFirstRound(7L);
 
+        // Assert
         assertThat(first.getStatus()).isEqualTo(RoundStatus.ACTIVE);
         assertThat(first.getStartedAt()).isNotNull();
         verify(roundRepository).save(first);
@@ -83,8 +91,10 @@ class RoundServiceTest {
 
     @Test
     void activateFirstRound_rejectsGameWithoutRounds() {
+        // Arrange
         when(roundRepository.findByGameIdOrderByRoundNumberAsc(7L)).thenReturn(List.of());
 
+        // Act and assert
         assertThatThrownBy(() -> roundService.activateFirstRound(7L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("No rounds generated");
@@ -92,31 +102,37 @@ class RoundServiceTest {
 
     @Test
     void closeRoundIfEligible_closesRoundAfterAllPlayersAnswer() {
+        // Arrange
         Round active = Round.builder().id(3L).startedAt(LocalDateTime.now()).durationSec(30).build();
         when(roundRepository.findByGameIdAndStatus(7L, RoundStatus.ACTIVE)).thenReturn(Optional.of(active));
         when(gamePlayerRepository.countByGameId(7L)).thenReturn(2L);
         when(roundAnswerRepository.countByRoundId(3L)).thenReturn(2L);
         when(roundRepository.closeRoundIfActive(3L)).thenReturn(1);
 
+        // Act and assert
         assertThat(roundService.closeRoundIfEligible(7L)).isTrue();
         verify(roundRepository).closeRoundIfActive(3L);
     }
 
     @Test
     void closeRoundIfEligible_keepsRoundOpenWhilePlayersCanAnswer() {
+        // Arrange
         Round active = Round.builder().id(3L).startedAt(LocalDateTime.now()).durationSec(30).build();
         when(roundRepository.findByGameIdAndStatus(7L, RoundStatus.ACTIVE)).thenReturn(Optional.of(active));
         when(gamePlayerRepository.countByGameId(7L)).thenReturn(2L);
         when(roundAnswerRepository.countByRoundId(3L)).thenReturn(1L);
 
+        // Act and assert
         assertThat(roundService.closeRoundIfEligible(7L)).isFalse();
     }
 
     @Test
     void advanceToNextRoundOrFinish_rejectsWhileRoundIsActive() {
+        // Arrange
         when(roundRepository.findByGameIdAndStatus(7L, RoundStatus.ACTIVE))
                 .thenReturn(Optional.of(Round.builder().id(3L).build()));
 
+        // Act and assert
         assertThatThrownBy(() -> roundService.advanceToNextRoundOrFinish(7L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("must be closed");
@@ -124,24 +140,30 @@ class RoundServiceTest {
 
     @Test
     void advanceToNextRoundOrFinish_activatesPendingRound() {
+        // Arrange
         Round pending = Round.builder().id(4L).status(RoundStatus.PENDING).build();
         when(roundRepository.findByGameIdAndStatus(7L, RoundStatus.ACTIVE)).thenReturn(Optional.empty());
         when(roundRepository.findFirstPendingRound(7L)).thenReturn(Optional.of(pending));
         when(roundRepository.activatePendingRound(org.mockito.ArgumentMatchers.eq(4L), org.mockito.ArgumentMatchers.any())).thenReturn(1);
 
+        // Act
         roundService.advanceToNextRoundOrFinish(7L);
 
+        // Assert
         verify(roundRepository).activatePendingRound(org.mockito.ArgumentMatchers.eq(4L), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
     void advanceToNextRoundOrFinish_finishesGameAfterLastRound() {
+        // Arrange
         when(roundRepository.findByGameIdAndStatus(7L, RoundStatus.ACTIVE)).thenReturn(Optional.empty());
         when(roundRepository.findFirstPendingRound(7L)).thenReturn(Optional.empty());
         when(gameRepository.finishGameIfInProgress(7L)).thenReturn(1);
 
+        // Act
         roundService.advanceToNextRoundOrFinish(7L);
 
+        // Assert
         verify(gameRepository).finishGameIfInProgress(7L);
     }
 }

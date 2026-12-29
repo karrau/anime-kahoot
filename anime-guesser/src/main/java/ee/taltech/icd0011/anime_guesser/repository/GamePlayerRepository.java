@@ -8,8 +8,11 @@ import java.util.Optional;
 
 public interface GamePlayerRepository extends CrudRepository<GamePlayer, Long> {
 
+    //how many players are in the game
     long countByGameId(Long gameId);
 
+
+    //used to check if player has already joined the game
     boolean existsByGameIdAndUserId(Long gameId, Long userId);
 
     Optional<GamePlayer> findByGameIdAndUserId(Long gameId, Long userId);

@@ -168,6 +168,16 @@ public class RoundService {
         return closeRound(activeRound);
     }
 
+    /** Force-closes the active round, regardless of participant answers or timer. */
+    @Transactional
+    public void forceCloseActiveRound(Long gameId) {
+        Round activeRound = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE)
+                .orElseThrow(() -> new ResponseStatusException(CONFLICT, "No active round to close"));
+        if (!closeRound(activeRound)) {
+            throw new ResponseStatusException(CONFLICT, "Active round could not be closed");
+        }
+    }
+
 
 
     private boolean isRoundClosable(Round round, Long gameId) {

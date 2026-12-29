@@ -14,7 +14,6 @@ import ee.taltech.icd0011.anime_guesser.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -25,6 +24,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.AssertionsForClassTypes.catchThrowable;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,16 +71,19 @@ class AnswerServiceTest {
     private void stubAvailableAnswer() {
         stubValidPlayerAndRound();
         when(roundAnswerRepository.existsByRoundIdAndUserId(12L, 9L)).thenReturn(false);
-        when(roundAnswerRepository.save(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(roundAnswerRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
     void submitAnswer_awardsPointsForNormalizedCorrectAnswer() {
+        // Arrange
         stubAvailableAnswer();
         when(animeRepository.findById(3L)).thenReturn(Optional.of(new Anime(3L, "Attack on Titan")));
 
+        // Act
         var result = answerService.submitAnswer(5L, "player", "  ATTACK-on   Titan! ");
 
+        // Assert
         assertThat(result.getIsCorrect()).isTrue();
         assertThat(result.getAwardedPoints()).isEqualTo(100);
         assertThat(gamePlayer.getScore()).isEqualTo(120);
@@ -89,11 +93,14 @@ class AnswerServiceTest {
 
     @Test
     void submitAnswer_savesIncorrectAnswerWithoutIncreasingScore() {
+        // Arrange
         stubAvailableAnswer();
         when(animeRepository.findById(3L)).thenReturn(Optional.of(new Anime(3L, "Attack on Titan")));
 
+        // Act
         var result = answerService.submitAnswer(5L, "player", "Naruto");
 
+        // Assert
         assertThat(result.getIsCorrect()).isFalse();
         assertThat(result.getAwardedPoints()).isZero();
         assertThat(gamePlayer.getScore()).isEqualTo(20);
@@ -101,31 +108,65 @@ class AnswerServiceTest {
 
     @Test
     void submitAnswer_rejectsAnswerWhenGameIsNotInProgress() {
+        // Arrange
         game.setGameState(GameState.LOBBY);
         when(gameService.getGameById(5L)).thenReturn(game);
 
-        assertThatThrownBy(() -> answerService.submitAnswer(5L, "player", "Naruto"))
+        // Act
+        Throwable thrown = catchThrowable(
+                () -> answerService.submitAnswer(5L, "player", "Naruto"));
+
+        // Assert
+        assertThat(thrown)
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Game is not in progress");
     }
 
     @Test
     void submitAnswer_rejectsAnswerAfterRoundDeadline() {
+        // Arrange
         stubValidPlayerAndRound();
         activeRound.setStartedAt(LocalDateTime.now().minusSeconds(60));
 
-        assertThatThrownBy(() -> answerService.submitAnswer(5L, "player", "Naruto"))
+        // Act
+        Throwable thrown = catchThrowable(
+                () -> answerService.submitAnswer(5L, "player", "Naruto"));
+
+        // Assert
+        assertThat(thrown)
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Round has ended");
     }
 
     @Test
     void submitAnswer_rejectsDuplicateAnswer() {
+        // Arrange
         stubValidPlayerAndRound();
         when(roundAnswerRepository.existsByRoundIdAndUserId(12L, 9L)).thenReturn(true);
 
-        assertThatThrownBy(() -> answerService.submitAnswer(5L, "player", "Naruto"))
+        // Act
+        Throwable thrown = catchThrowable(
+                () -> answerService.submitAnswer(5L, "player", "Naruto"));
+
+        // Assert
+        assertThat(thrown)
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("already answered");
+    }
+
+    @Test
+    void submitAnswer_beforeRoundHasStarted() {
+        // Arrange
+        stubValidPlayerAndRound();
+        activeRound.setStartedAt(null);
+
+        // Act
+        Throwable thrown = catchThrowable(
+                () -> answerService.submitAnswer(5L, "player", "Naruto"));
+
+        // Assert
+        assertThat(thrown)
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Round has not started");
     }
 }
