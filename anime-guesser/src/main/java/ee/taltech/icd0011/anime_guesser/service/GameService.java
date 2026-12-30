@@ -194,12 +194,12 @@ public class GameService {
         }
         Round activeRound = roundService.getActiveOrMostRecentlyClosedRound(gameId);
         List<PlayerRoundAnswerStatusResponse> statuses = new ArrayList<>();
-        List<GamePlayer> players = gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
-        Map<Long, String> usernamesById = new HashMap<>();
-        for (User participant : userRepository.findAllById(
-                players.stream().map(GamePlayer::getUserId).toList())) {
-            usernamesById.put(participant.getId(), participant.getUsername());
-        }
+
+        List<GamePlayer> players =
+                gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
+
+        Map<Long, String> usernamesById = getUsernamesById(players);
+
         for (GamePlayer player : players) {
             boolean answered = roundAnswerRepository.existsByRoundIdAndUserId(
                     activeRound.getId(), player.getUserId());
@@ -212,16 +212,30 @@ public class GameService {
     /** Returns participants ordered by score after confirming the user's game access. */
     public List<LeaderboardEntryResponse> leaderboard(Long gameId, String username) {
         requireGameAccess(gameId, username);
-        List<GamePlayer> players = gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
-        Map<Long, String> usernamesById = new HashMap<>();
-        for (User participant : userRepository.findAllById(
-                players.stream().map(GamePlayer::getUserId).toList())) {
-            usernamesById.put(participant.getId(), participant.getUsername());
-        }
+
+
+        List<GamePlayer> players =
+                gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
+
+        Map<Long, String> usernamesById = getUsernamesById(players);
+
         return players.stream()
                 .map(player -> new LeaderboardEntryResponse(
                         usernamesById.get(player.getUserId()), player.getScore()))
                 .toList();
+    }
+
+    private Map<Long, String> getUsernamesById(List<GamePlayer> players) {
+        List<Long> userIds = new ArrayList<>();
+        for (GamePlayer player : players) {
+            userIds.add(player.getUserId());
+        }
+
+        Map<Long, String> usernamesById = new HashMap<>();
+        for (User user : userRepository.findAllById(userIds)) {
+            usernamesById.put(user.getId(), user.getUsername());
+        }
+        return usernamesById;
     }
 
     /** Builds game progress snapshot for an authorized participant. */

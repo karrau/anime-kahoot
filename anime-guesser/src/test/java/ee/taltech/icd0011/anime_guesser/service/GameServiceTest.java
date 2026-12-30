@@ -25,6 +25,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.AssertionsForClassTypes.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -191,6 +192,24 @@ class GameServiceTest {
     }
 
     @Test
+    void joinGame_rejectsPlayerWhoAlreadyJoined() {
+        Game game = new Game();
+        game.setId(42L);
+        game.setGameState(GameState.LOBBY);
+        game.setMaxPlayers(4);
+        when(gameRepository.findByGameCode("1234")).thenReturn(Optional.of(game));
+        when(gamePlayerRepository.countByGameId(42L)).thenReturn(1L);
+        when(userRepository.findByUsername("player")).thenReturn(Optional.of(new User(2L, "player", "encoded")));
+        when(gamePlayerRepository.existsByGameIdAndUserId(42L, 2L)).thenReturn(true);
+
+        Throwable thrown = catchThrowable(() -> gameService.joinGame("1234", "player"));
+
+        assertThat(thrown)
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("already joined");
+    }
+
+    @Test
     void startGame_onlyAllowsHostAndGeneratesRoundsBeforeStarting() {
         // Arrange
         when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
@@ -271,6 +290,23 @@ class GameServiceTest {
     }
 
     @Test
+    void advanceRound_delegatesToRoundServiceForHost() {
+        // Arrange
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        Game game = new Game();
+        game.setId(42L);
+        game.setHostId(1L);
+        game.setGameState(GameState.IN_PROGRESS);
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(game));
+
+        // Act
+        gameService.advanceRound(42L, "host");
+
+        // Assert
+        verify(roundService).advanceToNextRoundOrFinish(42L);
+    }
+
+    @Test
     void forceCloseRound_rejectsNonHost() {
         // Arrange
         when(userRepository.findByUsername("player")).thenReturn(Optional.of(new User(2L, "player", "encoded")));
@@ -287,6 +323,211 @@ class GameServiceTest {
         assertThat(thrown)
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Only host can close the round");
+    }
+
+    @Test
+    void forceCloseRound_delegatesToRoundServiceForHost() {
+        // Arrange
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        Game game = new Game();
+        game.setId(42L);
+        game.setHostId(1L);
+        game.setGameState(GameState.IN_PROGRESS);
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(game));
+
+        // Act
+        gameService.forceCloseRound(42L, "host");
+
+        // Assert
+        verify(roundService).forceCloseActiveRound(42L);
+    }
+
+    @Test
+    void getRoundAnswerStatuses_returnsEveryPlayersAnswerStateForActiveRound() {
+        // Arrange
+        Round round = Round.builder().id(12L).gameId(42L).roundNumber(1).status(RoundStatus.ACTIVE).build();
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        when(roundService.getActiveOrMostRecentlyClosedRound(42L)).thenReturn(round);
+        when(gamePlayerRepository.findByGameIdOrderByScoreDesc(42L)).thenReturn(List.of(
+                new GamePlayer(1L, 42L, 2L, 100), new GamePlayer(2L, 42L, 3L, 0)));
+        when(userRepository.findAllById(List.of(2L, 3L))).thenReturn(List.of(
+                new User(2L, "player1", "encoded"), new User(3L, "player2", "encoded")));
+        when(roundAnswerRepository.existsByRoundIdAndUserId(12L, 2L)).thenReturn(true);
+        when(roundAnswerRepository.existsByRoundIdAndUserId(12L, 3L)).thenReturn(false);
+
+        // Act
+        var result = gameService.getRoundAnswerStatuses(42L, "host");
+
+        // Assert
+        assertThat(result.activeRound()).isSameAs(round);
+        assertThat(result.statuses()).extracting("username", "answered")
+                .containsExactly(tuple("player1", true),
+                        tuple("player2", false));
+    }
+
+    @Test
+    void getRoundAnswerStatuses_returnsMostRecentlyClosedRoundWhenGameIsFinished() {
+        // Arrange
+        Round round = Round.builder().id(12L).gameId(42L).roundNumber(3).status(RoundStatus.CLOSED).build();
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        when(roundService.getActiveOrMostRecentlyClosedRound(42L)).thenReturn(round);
+        when(gamePlayerRepository.findByGameIdOrderByScoreDesc(42L)).thenReturn(List.of());
+        when(userRepository.findAllById(List.of())).thenReturn(List.of());
+
+        // Act
+        var result = gameService.getRoundAnswerStatuses(42L, "host");
+
+        // Assert
+        assertThat(result.activeRound()).isSameAs(round);
+        assertThat(result.statuses()).isEmpty();
+    }
+
+    @Test
+    void getRoundAnswerStatuses_rejectsLobbyWithoutAnyRound() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        when(roundService.getActiveOrMostRecentlyClosedRound(42L))
+                .thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Active round not found"));
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.getRoundAnswerStatuses(42L, "host"));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(ResponseStatusException.class).hasMessageContaining("Active round not found");
+    }
+
+    @Test
+    void getRoundAnswerStatuses_rejectsNonHost() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("player")).thenReturn(Optional.of(new User(2L, "player", "encoded")));
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.getRoundAnswerStatuses(42L, "player"));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(ResponseStatusException.class).hasMessageContaining("Only host");
+    }
+
+    @Test
+    void getRoundAnswerStatuses_rejectsMissingGame() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.empty());
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.getRoundAnswerStatuses(42L, "host"));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(ResponseStatusException.class).hasMessageContaining("Game not found");
+    }
+
+    @Test
+    void leaderboard_returnsOrderedPlayersForHost() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        when(gamePlayerRepository.existsByGameIdAndUserId(42L, 1L)).thenReturn(false);
+        when(gamePlayerRepository.findByGameIdOrderByScoreDesc(42L)).thenReturn(List.of(
+                new GamePlayer(1L, 42L, 2L, 100), new GamePlayer(2L, 42L, 3L, 50)));
+        when(userRepository.findAllById(List.of(2L, 3L))).thenReturn(List.of(
+                new User(2L, "player1", "encoded"), new User(3L, "player2", "encoded")));
+
+        // Act
+        var result = gameService.leaderboard(42L, "host");
+
+        // Assert
+        assertThat(result).extracting("username", "score")
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("player1", 100),
+                        org.assertj.core.groups.Tuple.tuple("player2", 50));
+    }
+
+    @Test
+    void leaderboard_rejectsNonparticipant() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("outsider")).thenReturn(Optional.of(new User(9L, "outsider", "encoded")));
+        when(gamePlayerRepository.existsByGameIdAndUserId(42L, 9L)).thenReturn(false);
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.leaderboard(42L, "outsider"));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(ResponseStatusException.class).hasMessageContaining("not a participant");
+    }
+
+    @Test
+    void leaderboard_returnsEmptyListWhenNoPlayersJoined() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        when(gamePlayerRepository.existsByGameIdAndUserId(42L, 1L)).thenReturn(false);
+        when(gamePlayerRepository.findByGameIdOrderByScoreDesc(42L)).thenReturn(List.of());
+        when(userRepository.findAllById(List.of())).thenReturn(List.of());
+
+        // Act
+        var result = gameService.leaderboard(42L, "host");
+
+        // Assert
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getGameSnapshot_returnsGameAndPlayerCountForParticipant() {
+        // Arrange
+        Game game = hostGame();
+        game.setGameCode("1234");
+        game.setGameState(GameState.IN_PROGRESS);
+        game.setMaxPlayers(4);
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(game));
+        when(userRepository.findByUsername("player")).thenReturn(Optional.of(new User(2L, "player", "encoded")));
+        when(gamePlayerRepository.existsByGameIdAndUserId(42L, 2L)).thenReturn(true);
+        when(gamePlayerRepository.countByGameId(42L)).thenReturn(2L);
+
+        // Act
+        var result = gameService.getGameSnapshot(42L, "player");
+
+        // Assert
+        assertThat(result.gameCode()).isEqualTo("1234");
+        assertThat(result.state()).isEqualTo(GameState.IN_PROGRESS);
+        assertThat(result.maxPlayers()).isEqualTo(4);
+        assertThat(result.joinedPlayers()).isEqualTo(2L);
+    }
+
+    @Test
+    void getGameSnapshot_rejectsNonparticipant() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(hostGame()));
+        when(userRepository.findByUsername("outsider")).thenReturn(Optional.of(new User(9L, "outsider", "encoded")));
+        when(gamePlayerRepository.existsByGameIdAndUserId(42L, 9L)).thenReturn(false);
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.getGameSnapshot(42L, "outsider"));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(ResponseStatusException.class).hasMessageContaining("not a participant");
+    }
+
+    @Test
+    void getGameSnapshot_rejectsMissingGame() {
+        // Arrange
+        when(gameRepository.findById(42L)).thenReturn(Optional.empty());
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.getGameSnapshot(42L, "host"));
+
+        // Assert
+        assertThat(thrown).isInstanceOf(ResponseStatusException.class).hasMessageContaining("Game not found");
+    }
+
+    private Game hostGame() {
+        Game game = new Game();
+        game.setId(42L);
+        game.setHostId(1L);
+        game.setGameState(GameState.LOBBY);
+        return game;
     }
 
     @Test

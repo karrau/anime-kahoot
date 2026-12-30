@@ -36,9 +36,12 @@ class EndToEndTest {
     @Test
     void hostAndTwoPlayersCompleteThreeRounds() throws Exception {
         String runId = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        String hostToken = registerAndLogin("e2e_host_" + runId);
-        String playerOneToken = registerAndLogin("e2e_p1_" + runId);
-        String playerTwoToken = registerAndLogin("e2e_p2_" + runId);
+        String hostUsername = "e2e_host_" + runId;
+        String playerOneUsername = "e2e_p1_" + runId;
+        String playerTwoUsername = "e2e_p2_" + runId;
+        String hostToken = registerAndLogin(hostUsername);
+        String playerOneToken = registerAndLogin(playerOneUsername);
+        String playerTwoToken = registerAndLogin(playerTwoUsername);
 
         String animeJson = mockMvc.perform(get("/api/v1/anime").header("Authorization", bearer(hostToken)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -65,19 +68,19 @@ class EndToEndTest {
 
         // Round 1: both players answer; one correct answer closes it automatically.
         currentRound(gameId, playerOneToken, 1);
-        answerStatuses(gameId, hostToken, false, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername, false);
         Round firstRound = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE).orElseThrow();
         Anime firstAnime = animeRepository.findById(firstRound.getAnimeId()).orElseThrow();
         submitAnswer(gameId, playerOneToken, firstAnime.getAnimeName(), true, 100);
-        answerStatuses(gameId, hostToken, true, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, true, playerTwoUsername, false);
         submitAnswer(gameId, playerTwoToken, "not the anime title", false, 0);
-        answerStatusesWhenClosedNotAvailable(gameId, hostToken);
+        answerStatusesWhenRoundClosed(gameId, hostToken, playerOneUsername, true, playerTwoUsername, true);
         mockMvc.perform(post("/api/v1/game/{id}/round/next", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isNoContent());
 
         // Round 2: confirm no one answered, host force-closes, then both late answers are rejected.
         currentRound(gameId, playerOneToken, 2);
-        answerStatuses(gameId, hostToken, false, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername, false);
         mockMvc.perform(post("/api/v1/game/{id}/round/close", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isOk());
         submitAnswerConflict(gameId, playerOneToken);
@@ -87,7 +90,7 @@ class EndToEndTest {
 
         // Round 3: leave it unanswered and wait for the configured short timer to close it.
         currentRound(gameId, playerOneToken, 3);
-        answerStatuses(gameId, hostToken, false, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername, false);
         waitUntilRoundHasClosed(gameId, playerOneToken);
         mockMvc.perform(post("/api/v1/game/{id}/round/next", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isNoContent());
@@ -96,7 +99,9 @@ class EndToEndTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("FINISHED"));
         mockMvc.perform(get("/api/v1/game/{id}/leaderboard", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$[0].username").value(playerOneUsername))
                 .andExpect(jsonPath("$[0].score").value(100))
+                .andExpect(jsonPath("$[1].username").value(playerTwoUsername))
                 .andExpect(jsonPath("$[1].score").value(0));
     }
 
@@ -106,19 +111,31 @@ class EndToEndTest {
                 .andExpect(jsonPath("$.roundNumber").value(number));
     }
 
-    private void answerStatuses(long gameId, String hostToken, boolean playerOneAnswered,
-                                boolean playerTwoAnswered) throws Exception {
-        mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", gameId)
-                        .header("Authorization", bearer(hostToken)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
-                .andExpect(jsonPath("$[0].answered").value(playerOneAnswered))
-                .andExpect(jsonPath("$[1].answered").value(playerTwoAnswered));
+    private void answerStatuses(long gameId, String hostToken, String playerOneUsername, boolean playerOneAnswered,
+                                String playerTwoUsername, boolean playerTwoAnswered) throws Exception {
+        assertAnswerStatuses(gameId, hostToken, "ACTIVE", playerOneUsername, playerOneAnswered,
+                playerTwoUsername, playerTwoAnswered);
     }
 
-    private void answerStatusesWhenClosedNotAvailable(long gameId, String hostToken) throws Exception {
+    private void answerStatusesWhenRoundClosed(long gameId, String hostToken, String playerOneUsername,
+                                               boolean playerOneAnswered, String playerTwoUsername,
+                                               boolean playerTwoAnswered) throws Exception {
+        assertAnswerStatuses(gameId, hostToken, "CLOSED", playerOneUsername, playerOneAnswered,
+                playerTwoUsername, playerTwoAnswered);
+    }
+
+    private void assertAnswerStatuses(long gameId, String hostToken, String roundStatus,
+                                      String playerOneUsername, boolean playerOneAnswered,
+                                      String playerTwoUsername, boolean playerTwoAnswered) throws Exception {
         mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", gameId)
                         .header("Authorization", bearer(hostToken)))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeRound.status").value(roundStatus))
+                .andExpect(jsonPath("$.statuses", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.statuses[?(@.username == '%s')].answered".formatted(playerOneUsername))
+                        .value(org.hamcrest.Matchers.contains(playerOneAnswered)))
+                .andExpect(jsonPath("$.statuses[?(@.username == '%s')].answered".formatted(playerTwoUsername))
+                        .value(org.hamcrest.Matchers.contains(playerTwoAnswered)));
     }
 
     private void submitAnswer(long gameId, String token, String answer, boolean correct, int points) throws Exception {
@@ -151,10 +168,10 @@ class EndToEndTest {
 
     private String registerAndLogin(String username) throws Exception {
         String password = "pass1234";
-        mockMvc.perform(post("/api/register").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/register").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isCreated());
-        String response = mockMvc.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON)
+        String response = mockMvc.perform(post("/api/v1/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(response, "$.token");

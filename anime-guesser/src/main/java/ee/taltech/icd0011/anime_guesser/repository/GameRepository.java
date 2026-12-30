@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface GameRepository extends CrudRepository<Game,Long> {
-    boolean existsByGameCode(String gameCode);
 
     Optional<Game> findByGameCode(String gameCode);
 

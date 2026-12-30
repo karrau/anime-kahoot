@@ -27,7 +27,7 @@ class RegisterControllerTest {
         String request = "{\"username\":\"sakura\",\"password\":\"pass1234\"}";
 
         // Act
-        mockMvc.perform(post("/api/register")
+        mockMvc.perform(post("/api/v1/register")
                         .contentType("application/json")
                         .content(request))
                 // Assert
@@ -43,7 +43,7 @@ class RegisterControllerTest {
         String request = "{\"username\":\"s\",\"password\":\"x\"}";
 
         // Act
-        mockMvc.perform(post("/api/register")
+        mockMvc.perform(post("/api/v1/register")
                         .contentType("application/json")
                         .content(request))
                 // Assert

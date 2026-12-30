@@ -38,7 +38,7 @@ class LoginControllerTest {
         when(jwtTokenService.createToken("sakura", List.of("ROLE_USER"))).thenReturn("test-token");
 
         // Act
-        mockMvc.perform(post("/api/login")
+        mockMvc.perform(post("/api/v1/login")
                         .contentType("application/json")
                         .content("{\"username\":\"sakura\",\"password\":\"pass1234\"}"))
                 // Assert
@@ -56,7 +56,7 @@ class LoginControllerTest {
                 .thenThrow(new BadCredentialsException("Bad credentials"));
 
         // Act
-        mockMvc.perform(post("/api/login")
+        mockMvc.perform(post("/api/v1/login")
                         .contentType("application/json")
                         .content("{\"username\":\"sakura\",\"password\":\"wrongpass\"}"))
                 // Assert
