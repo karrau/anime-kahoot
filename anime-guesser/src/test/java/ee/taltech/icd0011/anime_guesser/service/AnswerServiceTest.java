@@ -123,6 +123,23 @@ class AnswerServiceTest {
     }
 
     @Test
+    void submitAnswer_rejectsPlayerWhoIsNotInGame() {
+        // Arrange
+        when(gameService.getGameById(5L)).thenReturn(game);
+        when(userRepository.findByUsername("player")).thenReturn(Optional.of(player));
+        when(gamePlayerRepository.findByGameIdAndUserId(5L, 9L)).thenReturn(Optional.empty());
+
+        // Act
+        Throwable thrown = catchThrowable(
+                () -> answerService.submitAnswer(5L, "player", "Naruto"));
+
+        // Assert
+        assertThat(thrown)
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("User is not in this game");
+    }
+
+    @Test
     void submitAnswer_rejectsAnswerAfterRoundDeadline() {
         // Arrange
         stubValidPlayerAndRound();

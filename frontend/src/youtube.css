@@ -1,0 +1,13 @@
+/* YouTube is audio-only in this game. Keep its iframe present for playback, but out of view. */
+#player {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+[hidden] {
+  display: none !important;
+}

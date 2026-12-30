@@ -21,7 +21,7 @@ public class RegisterController {
         this.registrationService = registrationService;
     }
 
-    @PostMapping("/api/register")
+    @PostMapping("/api/v1/register")
     @Operation(summary = "Register a user", description = "Creates a user account. Usernames must be 2–20 characters and passwords 4–20 characters.")
     @ApiResponse(responseCode = "201", description = "Account created")
     @ApiResponse(responseCode = "400", description = "Request validation failed")

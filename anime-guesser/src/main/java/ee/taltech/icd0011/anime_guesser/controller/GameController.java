@@ -8,10 +8,10 @@ import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.PlayerRoundAnswerStatusResponse;
+import ee.taltech.icd0011.anime_guesser.dto.RoundAnswerStatusesResponse;
 import ee.taltech.icd0011.anime_guesser.dto.LeaderboardEntryResponse;
 
 import ee.taltech.icd0011.anime_guesser.dto.SubmitAnswerRequest;
-import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
 import ee.taltech.icd0011.anime_guesser.model.RoundAnswer;
 import ee.taltech.icd0011.anime_guesser.service.AnswerService;
 import ee.taltech.icd0011.anime_guesser.service.GameService;
@@ -130,9 +130,7 @@ public class GameController {
     @ApiResponse(responseCode = "403", description = "User is not a participant in this game")
     @ResponseStatus(HttpStatus.OK)
     public List<LeaderboardEntryResponse> leaderboard(@PathVariable("id") Long gameId, Authentication authentication) {
-        return gameService.leaderboard(gameId, authentication.getName()).stream()
-                .map(player -> new LeaderboardEntryResponse(player.getUserId(), player.getScore()))
-                .toList();
+        return gameService.leaderboard(gameId, authentication.getName());
     }
 
     @GetMapping("/{id}")
@@ -163,7 +161,7 @@ public class GameController {
     @ApiResponse(responseCode = "200", description = "Answer statuses returned")
     @ApiResponse(responseCode = "403", description = "Only the host can view answer statuses")
     @ApiResponse(responseCode = "404", description = "Game or active round was not found")
-    public List<PlayerRoundAnswerStatusResponse> currentRoundAnswerStatuses(
+    public RoundAnswerStatusesResponse currentRoundAnswerStatuses(
             @PathVariable("id") Long gameId,
             Authentication authentication
     ) {

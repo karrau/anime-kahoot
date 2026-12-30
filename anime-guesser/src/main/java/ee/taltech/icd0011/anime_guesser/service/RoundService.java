@@ -151,6 +151,20 @@ public class RoundService {
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Active round not found"));
     }
 
+    /** Returns the active round, or the most recently closed round while the host is between rounds. */
+    public Round getActiveOrMostRecentlyClosedRound(Long gameId) {
+        Optional<Round> activeRound = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE);
+        if (activeRound.isPresent()) {
+            return activeRound.get();
+        }
+
+        List<Round> rounds = roundRepository.findByGameIdOrderByRoundNumberAsc(gameId);
+        return rounds.reversed().stream()
+                .filter(round -> round.getStatus() == RoundStatus.CLOSED)
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Active round not found"));
+    }
+
     /** Closes the active round when every player has answered or its timer has expired. */
     @Transactional
     public boolean closeRoundIfEligible(Long gameId) {

@@ -6,7 +6,9 @@ import ee.taltech.icd0011.anime_guesser.dto.CreateGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
+import ee.taltech.icd0011.anime_guesser.dto.LeaderboardEntryResponse;
 import ee.taltech.icd0011.anime_guesser.dto.PlayerRoundAnswerStatusResponse;
+import ee.taltech.icd0011.anime_guesser.dto.RoundAnswerStatusesResponse;
 import ee.taltech.icd0011.anime_guesser.model.Game;
 import ee.taltech.icd0011.anime_guesser.model.GameAnime;
 import ee.taltech.icd0011.anime_guesser.model.GamePlayer;
@@ -183,24 +185,43 @@ public class GameService {
         roundService.forceCloseActiveRound(gameId);
     }
 
-    /** Returns each participant's answer state for the active round; only the host may view it. */
-    public List<PlayerRoundAnswerStatusResponse> getRoundAnswerStatuses(Long gameId, String username) {
+    /** Returns each participant's answer state for the active or most recently closed round; host only. */
+    public RoundAnswerStatusesResponse getRoundAnswerStatuses(Long gameId, String username) {
         Game game = getGameById(gameId);
         User caller = findUserByUsername(username);
         if (!caller.getId().equals(game.getHostId())) {
             throw new ResponseStatusException(FORBIDDEN, "Only host can view round answer status");
         }
-        Round activeRound = roundService.getActiveRound(gameId);
-        return gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId).stream()
-                .map(player -> new PlayerRoundAnswerStatusResponse(player.getUserId(),
-                        roundAnswerRepository.existsByRoundIdAndUserId(activeRound.getId(), player.getUserId())))
-                .toList();
+        Round activeRound = roundService.getActiveOrMostRecentlyClosedRound(gameId);
+        List<PlayerRoundAnswerStatusResponse> statuses = new ArrayList<>();
+        List<GamePlayer> players = gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
+        Map<Long, String> usernamesById = new HashMap<>();
+        for (User participant : userRepository.findAllById(
+                players.stream().map(GamePlayer::getUserId).toList())) {
+            usernamesById.put(participant.getId(), participant.getUsername());
+        }
+        for (GamePlayer player : players) {
+            boolean answered = roundAnswerRepository.existsByRoundIdAndUserId(
+                    activeRound.getId(), player.getUserId());
+            statuses.add(new PlayerRoundAnswerStatusResponse(
+                    usernamesById.get(player.getUserId()), answered));
+        }
+        return new RoundAnswerStatusesResponse(activeRound, statuses);
     }
 
     /** Returns participants ordered by score after confirming the user's game access. */
-    public List<GamePlayer> leaderboard(Long gameId, String username) {
+    public List<LeaderboardEntryResponse> leaderboard(Long gameId, String username) {
         requireGameAccess(gameId, username);
-        return gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
+        List<GamePlayer> players = gamePlayerRepository.findByGameIdOrderByScoreDesc(gameId);
+        Map<Long, String> usernamesById = new HashMap<>();
+        for (User participant : userRepository.findAllById(
+                players.stream().map(GamePlayer::getUserId).toList())) {
+            usernamesById.put(participant.getId(), participant.getUsername());
+        }
+        return players.stream()
+                .map(player -> new LeaderboardEntryResponse(
+                        usernamesById.get(player.getUserId()), player.getScore()))
+                .toList();
     }
 
     /** Builds game progress snapshot for an authorized participant. */

@@ -31,7 +31,7 @@ public class LoginController {
     }
 
 
-    @PostMapping("/api/login")
+    @PostMapping("/api/v1/login")
     @Operation(summary = "Log in", description = "Authenticates a user and returns a JWT bearer token, valid for one hour.")
     @ApiResponse(responseCode = "200", description = "Login succeeded; response contains the access token")
     @ApiResponse(responseCode = "401", description = "Username or password is incorrect")

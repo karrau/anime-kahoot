@@ -150,6 +150,24 @@ class GameServiceTest {
     }
 
     @Test
+    void joinGame_rejectsGameThatHasStarted() {
+        // Arrange
+        Game game = new Game();
+        game.setId(42L);
+        game.setGameState(GameState.IN_PROGRESS);
+        game.setMaxPlayers(4);
+        when(gameRepository.findByGameCode("1234")).thenReturn(Optional.of(game));
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.joinGame("1234", "player"));
+
+        // Assert
+        assertThat(thrown)
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Only lobby games can be joined");
+    }
+
+    @Test
     void joinGame_rejectsHostJoiningGame() {
         // Arrange
         User host = new User(1L, "host", "encoded");
@@ -231,6 +249,25 @@ class GameServiceTest {
         assertThat(thrown)
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Only host can advance rounds");
+    }
+
+    @Test
+    void advanceRound_rejectsGameThatIsNotInProgress() {
+        // Arrange
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        Game game = new Game();
+        game.setId(42L);
+        game.setHostId(1L);
+        game.setGameState(GameState.LOBBY);
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(game));
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.advanceRound(42L, "host"));
+
+        // Assert
+        assertThat(thrown)
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Game is not in progress");
     }
 
     @Test
