@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -137,6 +138,25 @@ class AnswerServiceTest {
         assertThat(thrown)
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("User is not in this game");
+    }
+
+    @Test
+    void submitAnswer_rejectsAnswerWhenRoundIsClosed() {
+        // Arrange
+        when(gameService.getGameById(5L)).thenReturn(game);
+        when(userRepository.findByUsername("player")).thenReturn(Optional.of(player));
+        when(gamePlayerRepository.findByGameIdAndUserId(5L, 9L)).thenReturn(Optional.of(gamePlayer));
+        when(roundService.getActiveRound(5L))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Active round not found"));
+
+        // Act
+        Throwable thrown = catchThrowable(() -> answerService.submitAnswer(5L, "player", "Naruto"));
+
+        // Assert
+        assertThat(thrown)
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Round is not accepting answers");
+        assertThat(((ResponseStatusException) thrown).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 
     @Test

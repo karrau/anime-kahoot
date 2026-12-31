@@ -74,7 +74,7 @@ public class GameController {
     @ApiResponse(responseCode = "204", description = "Game started")
     @ApiResponse(responseCode = "403", description = "Only the host can start the game")
     @ApiResponse(responseCode = "404", description = "Game was not found")
-    @ApiResponse(responseCode = "409", description = "Game is not in the lobby state")
+    @ApiResponse(responseCode = "409", description = "Game is not in the lobby state or has no joined players")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void startGame(
             @PathVariable("id") Long gameId,

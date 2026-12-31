@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.AssertionsForClassTypes.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -210,7 +211,7 @@ class GameServiceTest {
     }
 
     @Test
-    void startGame_onlyAllowsHostAndGeneratesRoundsBeforeStarting() {
+    void startGame_allowsHostToStartWhenAtLeastOnePlayerHasJoined() {
         // Arrange
         when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
         Game game = new Game();
@@ -219,6 +220,7 @@ class GameServiceTest {
         game.setGameState(GameState.LOBBY);
         game.setGameAnimeIds(Set.of(new GameAnime(10L)));
         when(gameRepository.findById(42L)).thenReturn(Optional.of(game));
+        when(gamePlayerRepository.countByGameId(42L)).thenReturn(1L);
         when(animeRepository.findByIdIn(List.of(10L))).thenReturn(List.of(new Anime(10L, "Naruto")));
         when(openingRepository.findByAnimeIdIn(List.of(10L))).thenReturn(List.of(new Opening(20L, 10L, "opening-url")));
 
@@ -230,6 +232,28 @@ class GameServiceTest {
         verify(roundService).activateFirstRound(42L);
         assertThat(game.getGameState()).isEqualTo(GameState.IN_PROGRESS);
         verify(gameRepository).save(game);
+    }
+
+    @Test
+    void startGame_rejectsLobbyWhenNoPlayersHaveJoined() {
+        // Arrange
+        when(userRepository.findByUsername("host")).thenReturn(Optional.of(new User(1L, "host", "encoded")));
+        Game game = new Game();
+        game.setId(42L);
+        game.setHostId(1L);
+        game.setGameState(GameState.LOBBY);
+        when(gameRepository.findById(42L)).thenReturn(Optional.of(game));
+        when(gamePlayerRepository.countByGameId(42L)).thenReturn(0L);
+
+        // Act
+        Throwable thrown = catchThrowable(() -> gameService.startGame(42L, "host"));
+
+        // Assert
+        assertThat(thrown)
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("At least one player must join");
+        verify(roundService, never()).generateRounds(any(), any());
+        verify(roundService, never()).activateFirstRound(any());
     }
 
     @Test

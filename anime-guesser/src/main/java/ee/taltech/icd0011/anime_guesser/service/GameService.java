@@ -137,6 +137,9 @@ public class GameService {
         if (game.getGameState() != GameState.LOBBY) {
             throw new ResponseStatusException(CONFLICT, "Only lobby game can be started");
         }
+        if (gamePlayerRepository.countByGameId(gameId) == 0) {
+            throw new ResponseStatusException(CONFLICT, "At least one player must join before the game can start");
+        }
 
         List<Long> animeIds = new ArrayList<>();
         for (GameAnime gameAnime : game.getGameAnimeIds()) {

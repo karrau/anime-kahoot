@@ -65,7 +65,15 @@ public class AnswerService {
 
         GamePlayer gamePlayer = findGamePlayer(gameId, user.getId());
 
-        Round activeRound = roundService.getActiveRound(gameId);
+        Round activeRound;
+        try {
+            activeRound = roundService.getActiveRound(gameId);
+        } catch (ResponseStatusException ex) {
+            if (ex.getStatusCode().value() == 404) {
+                throw new ResponseStatusException(CONFLICT, "Round is not accepting answers");
+            }
+            throw ex;
+        }
 
         LocalDateTime now = LocalDateTime.now();
 

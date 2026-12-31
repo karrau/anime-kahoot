@@ -148,7 +148,7 @@ class EndToEndTest {
     private void submitAnswerConflict(long gameId, String token) throws Exception {
         mockMvc.perform(post("/api/v1/game/{id}/answer", gameId).header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"answerText\":\"late answer\"}"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isConflict());
     }
 
     private void waitUntilRoundHasClosed(long gameId, String token) throws Exception {
