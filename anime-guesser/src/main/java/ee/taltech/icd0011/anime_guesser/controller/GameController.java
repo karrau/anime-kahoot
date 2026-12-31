@@ -7,7 +7,6 @@ import ee.taltech.icd0011.anime_guesser.dto.CreateGameResponse;
 import ee.taltech.icd0011.anime_guesser.dto.GameSnapshotResponse;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameRequest;
 import ee.taltech.icd0011.anime_guesser.dto.JoinGameResponse;
-import ee.taltech.icd0011.anime_guesser.dto.PlayerRoundAnswerStatusResponse;
 import ee.taltech.icd0011.anime_guesser.dto.RoundAnswerStatusesResponse;
 import ee.taltech.icd0011.anime_guesser.dto.LeaderboardEntryResponse;
 
