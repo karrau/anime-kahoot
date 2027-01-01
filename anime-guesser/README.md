@@ -1,71 +1,89 @@
 # Anime Guesser
 
-Anime Guesser is a multiplayer anime-opening quiz. A host creates a lobby with a selection of anime, other players join with a four-digit code, and players earn points by identifying the anime during timed rounds. The backend is a Java 25 and Spring Boot REST API. It uses Spring Data JDBC, PostgreSQL, Flyway migrations, JWT authentication, and OpenAPI/Swagger UI.
+Anime Guesser is a browser-based multiplayer anime opening quiz. A host creates a lobby and chooses anime openings; players join with a game code, watch timed rounds, and score points by identifying the anime. The project has a Vue 3 and TypeScript frontend and a Java 25 / Spring Boot REST API backed by PostgreSQL.
 
 ## Requirements
 
-- Java 25 (or a compatible JDK)
-- Docker with Docker Compose, for the default PostgreSQL database
+- Java 25 JDK
+- Node.js and npm
+- Docker with Docker Compose (for the local PostgreSQL database)
 
 ## Run locally
 
-From this directory, start PostgreSQL:
+Start the database from the backend directory:
 
-```bash
+```powershell
+cd anime-guesser
 docker compose up -d db
 ```
 
-Then start the API:
+In a second terminal, start the backend from `anime-guesser`:
 
-```bash
-./gradlew bootRun
+```powershell
+.\gradlew.bat bootRun
 ```
 
-On Windows PowerShell, use `.\gradlew.bat bootRun` instead. The API listens on `http://localhost:8080`. Flyway applies the database migrations on startup. The local database defaults are in `src/main/resources/application.properties` and `docker-compose.yml`.
+The API listens on `http://localhost:8080`. Flyway runs database migrations at startup. The database connection and local development defaults are configured in `src/main/resources/application.properties`; PostgreSQL is defined in `docker-compose.yml`.
 
-Stop the database container with `docker compose down`; add `-v` only if you also want to remove its persisted database volume.
+In a third terminal, start the frontend from the repository's `frontend` directory:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite (by default, `http://localhost:5173`). The Vite development server proxies `/api` requests to `http://localhost:8080`, so keep the backend running while using the frontend.
+
+To stop PostgreSQL, run `docker compose down` from `anime-guesser`. Add `-v` only if you also want to delete its persisted database volume.
 
 ## API documentation
 
 - Swagger UI: [http://localhost:8080/swagger-ui](http://localhost:8080/swagger-ui)
 - OpenAPI JSON: [http://localhost:8080/api-docs](http://localhost:8080/api-docs)
 
-Register via `POST /api/register`, then log in using `POST /api/login`. Copy the returned JWT into Swagger UI's **Authorize** dialog; protected endpoints require it as a Bearer token. The anime list and game endpoints require authentication. Registration and login are public.
+Register through the frontend or with `POST /api/v1/register`, then log in with `POST /api/v1/login`. The API returns a JWT used for authenticated requests. Swagger UI has an **Authorize** dialog for trying protected endpoints.
 
 ## Main API routes
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/register` | Register a player |
-| `POST` | `/api/login` | Get a JWT token |
+| `POST` | `/api/v1/register` | Register a player |
+| `POST` | `/api/v1/login` | Log in and get a JWT |
 | `GET` | `/api/v1/anime` | List available anime |
 | `POST` | `/api/v1/game/create` | Create a game lobby |
 | `POST` | `/api/v1/game/join` | Join a lobby by code |
 | `POST` | `/api/v1/game/{id}/start` | Start a game (host) |
 | `POST` | `/api/v1/game/{id}/answer` | Submit an answer |
-| `POST` | `/api/v1/game/{id}/round/close` | Close an eligible round |
+| `POST` | `/api/v1/game/{id}/round/close` | Close the current round (host) |
 | `GET` | `/api/v1/game/{id}` | Get game state |
 | `GET` | `/api/v1/game/{id}/round/current` | Get active round details |
 | `GET` | `/api/v1/game/{id}/leaderboard` | Get player scores |
 | `POST` | `/api/v1/game/{id}/round/next` | Advance or finish a game (host) |
 
-All game API requests use JSON. Authenticated requests send `Authorization: Bearer <token>`. Request validation errors return HTTP 400; authentication failures return 401 and forbidden access returns 403. Game state conflicts and missing resources are documented on their respective Swagger operations.
+API requests use JSON. Authenticated requests send `Authorization: Bearer <token>`.
 
 ## Configuration
 
-Application settings can be overridden with Spring Boot environment variables or command-line properties. Key settings include:
+Spring Boot settings can be overridden with environment variables or command-line properties. Key settings include:
 
 - `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`
 - `JWT_SECRET` (use a private secret of at least 32 bytes outside local development)
 - `GAME_ROUND_DURATION_SEC` (default: 30 seconds)
 - `GAME_ROUND_AUTO_CLOSE_INTERVAL_MS` (default: 1000 ms)
 
-## Tests
+## Build and tests
 
-Run the backend test suite with:
+Build the frontend from `frontend`:
 
-```bash
-./gradlew test
+```powershell
+npm run build
 ```
 
-Some integration tests use Testcontainers and therefore need Docker available.
+Run backend tests from `anime-guesser`:
+
+```powershell
+.\gradlew.bat test
+```
+
+Some backend integration tests use Testcontainers and need Docker available.

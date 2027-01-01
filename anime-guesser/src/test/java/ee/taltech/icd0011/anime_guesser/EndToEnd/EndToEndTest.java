@@ -66,41 +66,64 @@ class EndToEndTest {
         mockMvc.perform(post("/api/v1/game/{id}/start", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isNoContent());
 
-        // Round 1: both players answer; one correct answer closes it automatically.
+        // Check the initial snapshot and leaderboard through the same endpoints used by the frontend.
+        assertSnapshot(gameId, playerOneToken, "IN_PROGRESS");
+        assertLeaderboard(gameId, hostToken, playerOneUsername, 0, playerTwoUsername);
+
+        // Round 1 — Arrange: both players have not answered yet.
+        // Act: one answers correctly and the other answers incorrectly.
+        // Assert: answer state, round progression, snapshot, and leaderboard reflect round 1.
         currentRound(gameId, playerOneToken, 1);
-        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername);
         Round firstRound = roundRepository.findByGameIdAndStatus(gameId, RoundStatus.ACTIVE).orElseThrow();
         Anime firstAnime = animeRepository.findById(firstRound.getAnimeId()).orElseThrow();
         submitAnswer(gameId, playerOneToken, firstAnime.getAnimeName(), true, 100);
-        answerStatuses(gameId, hostToken, playerOneUsername, true, playerTwoUsername, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, true, playerTwoUsername);
         submitAnswer(gameId, playerTwoToken, "not the anime title", false, 0);
-        answerStatusesWhenRoundClosed(gameId, hostToken, playerOneUsername, true, playerTwoUsername, true);
+        answerStatusesWhenRoundClosed(gameId, hostToken, playerOneUsername, playerTwoUsername);
         mockMvc.perform(post("/api/v1/game/{id}/round/next", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isNoContent());
+        assertSnapshot(gameId, playerOneToken, "IN_PROGRESS");
+        assertLeaderboard(gameId, hostToken, playerOneUsername, 100, playerTwoUsername);
 
-        // Round 2: confirm no one answered, host force-closes, then both late answers are rejected.
+        // Round 2 — Arrange: neither player has answered.
+        // Act: host force-closes the round and players try late answers.
+        // Assert: late answers are rejected, then snapshot and leaderboard remain correct.
         currentRound(gameId, playerOneToken, 2);
-        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername);
         mockMvc.perform(post("/api/v1/game/{id}/round/close", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isOk());
         submitAnswerConflict(gameId, playerOneToken);
         submitAnswerConflict(gameId, playerTwoToken);
         mockMvc.perform(post("/api/v1/game/{id}/round/next", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isNoContent());
+        assertSnapshot(gameId, playerOneToken, "IN_PROGRESS");
+        assertLeaderboard(gameId, hostToken, playerOneUsername, 100, playerTwoUsername);
 
-        // Round 3: leave it unanswered and wait for the configured short timer to close it.
+        // Round 3 — Arrange: both players have not answered.
+        // Act: leave the round unanswered until its timer closes it.
+        // Assert: game finishes with the expected snapshot and final leaderboard.
         currentRound(gameId, playerOneToken, 3);
-        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername, false);
+        answerStatuses(gameId, hostToken, playerOneUsername, false, playerTwoUsername);
         waitUntilRoundHasClosed(gameId, playerOneToken);
         mockMvc.perform(post("/api/v1/game/{id}/round/next", gameId).header("Authorization", bearer(hostToken)))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/api/v1/game/{id}", gameId).header("Authorization", bearer(playerOneToken)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("FINISHED"));
-        mockMvc.perform(get("/api/v1/game/{id}/leaderboard", gameId).header("Authorization", bearer(hostToken)))
+        assertSnapshot(gameId, playerOneToken, "FINISHED");
+        assertLeaderboard(gameId, hostToken, playerOneUsername, 100, playerTwoUsername);
+    }
+
+    private void assertSnapshot(long gameId, String token, String state) throws Exception {
+        mockMvc.perform(get("/api/v1/game/{id}", gameId).header("Authorization", bearer(token)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.state").value(state));
+    }
+
+    private void assertLeaderboard(long gameId, String token, String playerOneUsername, int playerOneScore,
+                                   String playerTwoUsername) throws Exception {
+        mockMvc.perform(get("/api/v1/game/{id}/leaderboard", gameId).header("Authorization", bearer(token)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
                 .andExpect(jsonPath("$[0].username").value(playerOneUsername))
-                .andExpect(jsonPath("$[0].score").value(100))
+                .andExpect(jsonPath("$[0].score").value(playerOneScore))
                 .andExpect(jsonPath("$[1].username").value(playerTwoUsername))
                 .andExpect(jsonPath("$[1].score").value(0));
     }
@@ -112,16 +135,15 @@ class EndToEndTest {
     }
 
     private void answerStatuses(long gameId, String hostToken, String playerOneUsername, boolean playerOneAnswered,
-                                String playerTwoUsername, boolean playerTwoAnswered) throws Exception {
+                                String playerTwoUsername) throws Exception {
         assertAnswerStatuses(gameId, hostToken, "ACTIVE", playerOneUsername, playerOneAnswered,
-                playerTwoUsername, playerTwoAnswered);
+                playerTwoUsername, false);
     }
 
     private void answerStatusesWhenRoundClosed(long gameId, String hostToken, String playerOneUsername,
-                                               boolean playerOneAnswered, String playerTwoUsername,
-                                               boolean playerTwoAnswered) throws Exception {
-        assertAnswerStatuses(gameId, hostToken, "CLOSED", playerOneUsername, playerOneAnswered,
-                playerTwoUsername, playerTwoAnswered);
+                                               String playerTwoUsername) throws Exception {
+        assertAnswerStatuses(gameId, hostToken, "CLOSED", playerOneUsername, true,
+                playerTwoUsername, true);
     }
 
     private void assertAnswerStatuses(long gameId, String hostToken, String roundStatus,

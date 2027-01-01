@@ -491,9 +491,10 @@ onUnmounted(() => {
       <p>Game code: <strong>{{ gameSnapshot?.gameCode }}</strong></p>
       <p>Players: {{ gameSnapshot?.joinedPlayers }} / {{ gameSnapshot?.maxPlayers }}</p>
       <p>State: {{ gameSnapshot?.state }}</p>
+      <p v-if="screen === 'host-lobby' && (gameSnapshot?.joinedPlayers ?? 0) === 0">At least one player must join before you can start the game.</p>
       <p v-if="screen === 'player-lobby'">Waiting for the host to start the game…</p>
       <div class="actions">
-        <button v-if="screen === 'host-lobby'" type="button" :disabled="busy" @click="handleStartGame">Start game</button>
+        <button v-if="screen === 'host-lobby'" type="button" :disabled="busy || (gameSnapshot?.joinedPlayers ?? 0) === 0" @click="handleStartGame">Start game</button>
         <button type="button" @click="screen === 'host-lobby' ? openHostLobby() : openPlayerLobby()">Refresh</button>
         <button type="button" @click="returnHome">Back</button>
       </div>

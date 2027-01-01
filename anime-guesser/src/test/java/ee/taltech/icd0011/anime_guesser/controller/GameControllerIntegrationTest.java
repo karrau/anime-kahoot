@@ -11,8 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -26,6 +24,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -59,7 +58,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         List<Long> animeIds = animeIds(2);
 
-        String response = mockMvc.perform(post("/api/v1/game/create").principal(authentication(host))
+        String response = mockMvc.perform(post("/api/v1/game/create").with(user(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createGameJson(6, animeIds)))
                 .andExpect(status().isCreated())
@@ -76,7 +75,7 @@ class GameControllerIntegrationTest {
     void createGame_rejectsInvalidRequest() throws Exception {
         String host = registerUser();
 
-        mockMvc.perform(post("/api/v1/game/create").principal(authentication(host))
+        mockMvc.perform(post("/api/v1/game/create").with(user(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"maxPlayers\":0,\"animeIds\":[]}"))
                 .andExpect(status().isBadRequest());
@@ -88,14 +87,14 @@ class GameControllerIntegrationTest {
         String player = registerUser();
         GameFixture game = createGame(host, 1);
 
-        mockMvc.perform(post("/api/v1/game/join").principal(authentication(player))
+        mockMvc.perform(post("/api/v1/game/join").with(user(player))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"gameCode\":\"" + game.code() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gameId").value(game.id()))
                 .andExpect(jsonPath("$.gameCode").value(game.code()));
 
-        mockMvc.perform(get("/api/v1/game/{id}", game.id()).principal(authentication(host)))
+        mockMvc.perform(get("/api/v1/game/{id}", game.id()).with(user(host)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.joinedPlayers").value(1));
     }
@@ -104,7 +103,7 @@ class GameControllerIntegrationTest {
     void joinGame_rejectsMalformedGameCode() throws Exception {
         String player = registerUser();
 
-        mockMvc.perform(post("/api/v1/game/join").principal(authentication(player))
+        mockMvc.perform(post("/api/v1/game/join").with(user(player))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"gameCode\":\"12\"}"))
                 .andExpect(status().isBadRequest());
     }
@@ -115,7 +114,7 @@ class GameControllerIntegrationTest {
         GameFixture game = createGame(host, 1);
         joinGame(game, registerUser());
 
-        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).with(user(host)))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
 
         Assertions.assertEquals("IN_PROGRESS",
@@ -130,7 +129,7 @@ class GameControllerIntegrationTest {
         GameFixture game = createGame(host, 1);
         joinGame(game, player);
 
-        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).principal(authentication(player)))
+        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).with(user(player)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Only host can start the game"));
 
@@ -143,7 +142,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = createGame(host, 1);
 
-        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).with(user(host)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("At least one player must join before the game can start"));
     }
@@ -153,7 +152,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = startedGame(host, 1);
 
-        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).with(user(host)))
                 .andExpect(status().isOk()).andExpect(content().string(""));
 
         Assertions.assertEquals("CLOSED",
@@ -166,7 +165,7 @@ class GameControllerIntegrationTest {
         String player = registerUser();
         GameFixture game = startedGame(host, 1, player);
 
-        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).principal(authentication(player)))
+        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).with(user(player)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Only host can close the round"));
     }
@@ -177,7 +176,7 @@ class GameControllerIntegrationTest {
         GameFixture game = startedGame(host, 1);
         closeRound(game, host);
 
-        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).with(user(host)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("No active round to close"));
     }
@@ -188,7 +187,7 @@ class GameControllerIntegrationTest {
         GameFixture game = startedGame(host, 1);
         closeRound(game, host);
 
-        mockMvc.perform(post("/api/v1/game/{id}/round/next", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/round/next", game.id()).with(user(host)))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
 
         Assertions.assertEquals("FINISHED",
@@ -201,7 +200,7 @@ class GameControllerIntegrationTest {
         String player = registerUser();
         GameFixture game = startedGame(host, 1, player);
 
-        mockMvc.perform(post("/api/v1/game/{id}/round/next", game.id()).principal(authentication(player)))
+        mockMvc.perform(post("/api/v1/game/{id}/round/next", game.id()).with(user(player)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Only host can advance rounds"));
     }
@@ -211,7 +210,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = startedGame(host, 1);
 
-        mockMvc.perform(post("/api/v1/game/{id}/round/next", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/round/next", game.id()).with(user(host)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("Current round must be closed before next round"));
     }
@@ -223,7 +222,7 @@ class GameControllerIntegrationTest {
         GameFixture game = createGame(host, 1);
         joinGame(game, player);
 
-        mockMvc.perform(get("/api/v1/game/{id}/leaderboard", game.id()).principal(authentication(host)))
+        mockMvc.perform(get("/api/v1/game/{id}/leaderboard", game.id()).with(user(host)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].username").value(player))
                 .andExpect(jsonPath("$[0].score").value(0));
@@ -235,7 +234,7 @@ class GameControllerIntegrationTest {
         GameFixture game = createGame(host, 1);
         String outsider = registerUser();
 
-        mockMvc.perform(get("/api/v1/game/{id}/leaderboard", game.id()).principal(authentication(outsider)))
+        mockMvc.perform(get("/api/v1/game/{id}/leaderboard", game.id()).with(user(outsider)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("User is not a participant in this game"));
     }
@@ -244,10 +243,10 @@ class GameControllerIntegrationTest {
     void gameSnapshot_returnsPersistedGameAndPlayerCount() throws Exception {
         String host = registerUser();
         String player = registerUser();
-        GameFixture game = createGame(host, 2);
+        GameFixture game = createGame(host, 2, 2);
         joinGame(game, player);
 
-        mockMvc.perform(get("/api/v1/game/{id}", game.id()).principal(authentication(host)))
+        mockMvc.perform(get("/api/v1/game/{id}", game.id()).with(user(host)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gameCode").value(game.code()))
                 .andExpect(jsonPath("$.state").value("LOBBY"))
@@ -260,7 +259,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = createGame(host, 1);
 
-        mockMvc.perform(get("/api/v1/game/{id}", game.id()).principal(authentication(registerUser())))
+        mockMvc.perform(get("/api/v1/game/{id}", game.id()).with(user(registerUser())))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("User is not a participant in this game"));
     }
@@ -271,7 +270,7 @@ class GameControllerIntegrationTest {
         String player = registerUser();
         GameFixture game = startedGame(host, 1, player);
 
-        mockMvc.perform(get("/api/v1/game/{id}/round/current", game.id()).principal(authentication(player)))
+        mockMvc.perform(get("/api/v1/game/{id}/round/current", game.id()).with(user(player)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roundId").isNumber())
                 .andExpect(jsonPath("$.roundNumber").value(1))
@@ -287,7 +286,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = createGame(host, 1);
 
-        mockMvc.perform(get("/api/v1/game/{id}/round/current", game.id()).principal(authentication(host)))
+        mockMvc.perform(get("/api/v1/game/{id}/round/current", game.id()).with(user(host)))
                 .andExpect(status().isNotFound()); // no active round exists before the game starts
     }
 
@@ -296,7 +295,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = startedGame(host, 1);
 
-        mockMvc.perform(get("/api/v1/game/{id}/round/current", game.id()).principal(authentication(registerUser())))
+        mockMvc.perform(get("/api/v1/game/{id}/round/current", game.id()).with(user(registerUser())))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Not a participant in this game"));
     }
@@ -307,7 +306,7 @@ class GameControllerIntegrationTest {
         String player = registerUser();
         GameFixture game = startedGame(host, 1, player);
 
-        mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", game.id()).principal(authentication(host)))
+        mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", game.id()).with(user(host)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.activeRound.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.statuses", hasSize(1)))
@@ -321,7 +320,7 @@ class GameControllerIntegrationTest {
         String player = registerUser();
         GameFixture game = startedGame(host, 1, player);
 
-        mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", game.id()).principal(authentication(player)))
+        mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", game.id()).with(user(player)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Only host can view round answer status"));
     }
@@ -331,7 +330,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = createGame(host, 1);
 
-        mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", game.id()).principal(authentication(host)))
+        mockMvc.perform(get("/api/v1/game/{id}/round/current/answers", game.id()).with(user(host)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Active round not found"));
     }
@@ -341,7 +340,7 @@ class GameControllerIntegrationTest {
         String host = registerUser();
         GameFixture game = startedGame(host, 1);
 
-        mockMvc.perform(post("/api/v1/game/{id}/answer", game.id()).principal(authentication(registerUser()))
+        mockMvc.perform(post("/api/v1/game/{id}/answer", game.id()).with(user(registerUser()))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"answerText\":\"Naruto\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("User is not in this game"));
@@ -354,7 +353,7 @@ class GameControllerIntegrationTest {
         GameFixture game = startedGame(host, 1, player);
         closeRound(game, host);
 
-        mockMvc.perform(post("/api/v1/game/{id}/answer", game.id()).principal(authentication(player))
+        mockMvc.perform(post("/api/v1/game/{id}/answer", game.id()).with(user(player))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"answerText\":\"Naruto\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("Round is not accepting answers"));
@@ -364,15 +363,19 @@ class GameControllerIntegrationTest {
         GameFixture game = createGame(host, animeCount);
         for (String player : players) joinGame(game, player);
         if (players.length == 0) joinGame(game, registerUser());
-        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/start", game.id()).with(user(host)))
                 .andExpect(status().isNoContent());
         return game;
     }
 
     private GameFixture createGame(String host, int animeCount) throws Exception {
+        return createGame(host, animeCount, 6);
+    }
+
+    private GameFixture createGame(String host, int animeCount, int maxPlayers) throws Exception {
         List<Long> ids = animeIds(animeCount);
-        String response = mockMvc.perform(post("/api/v1/game/create").principal(authentication(host))
-                        .contentType(MediaType.APPLICATION_JSON).content(createGameJson(6, ids)))
+        String response = mockMvc.perform(post("/api/v1/game/create").with(user(host))
+                        .contentType(MediaType.APPLICATION_JSON).content(createGameJson(maxPlayers, ids)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return new GameFixture(((Number) JsonPath.read(response, "$.gameId")).longValue(),
@@ -380,14 +383,14 @@ class GameControllerIntegrationTest {
     }
 
     private void joinGame(GameFixture game, String player) throws Exception {
-        mockMvc.perform(post("/api/v1/game/join").principal(authentication(player))
+        mockMvc.perform(post("/api/v1/game/join").with(user(player))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"gameCode\":\"" + game.code() + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.gameId").value(game.id()));
     }
 
     private void closeRound(GameFixture game, String host) throws Exception {
-        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).principal(authentication(host)))
+        mockMvc.perform(post("/api/v1/game/{id}/round/close", game.id()).with(user(host)))
                 .andExpect(status().isOk());
     }
 
@@ -413,9 +416,6 @@ class GameControllerIntegrationTest {
         return "{\"maxPlayers\":" + maxPlayers + ",\"animeIds\":" + animeIds + "}";
     }
 
-    private Authentication authentication(String username) {
-        return UsernamePasswordAuthenticationToken.unauthenticated(username, "not-used");
-    }
-
     private record GameFixture(long id, String code) { }
 }
+

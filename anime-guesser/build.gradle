@@ -17,6 +17,10 @@ repositories {
 	mavenCentral()
 }
 
+configurations.configureEach {
+	exclude group: 'org.springframework.boot', module: 'spring-boot-starter-logging'
+}
+
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jdbc'
@@ -26,6 +30,9 @@ dependencies {
 	implementation 'org.springframework.security:spring-security-oauth2-resource-server:7.1.1'
 	implementation 'org.springframework.security:spring-security-oauth2-jose:7.1.1'
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
+
+	implementation 'org.springframework.boot:spring-boot-starter-log4j2'
+	runtimeOnly 'org.apache.logging.log4j:log4j-layout-template-json'
 
 
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
@@ -43,6 +50,7 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testImplementation 'org.testcontainers:junit-jupiter:1.21.3'
 	testImplementation 'org.testcontainers:postgresql:1.21.3'
+	testImplementation 'org.springframework.security:spring-security-test'
 	testCompileOnly 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'
