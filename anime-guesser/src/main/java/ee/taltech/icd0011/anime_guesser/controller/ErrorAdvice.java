@@ -5,6 +5,7 @@ import ee.taltech.icd0011.anime_guesser.model.validation.ValidationErrors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
@@ -21,16 +22,19 @@ public class ErrorAdvice {
 
     private static final Logger LOG = LoggerFactory.getLogger(ErrorAdvice.class.getName());
 
+    /** Returns the response status and error message from a ResponseStatusException. */
     @ExceptionHandler(ResponseStatusException.class)
-    public org.springframework.http.ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
+    public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
+        LOG.warn("Request failed: {}", ex.getReason(), ex);
         String message = ex.getReason() == null ? "request failed" : ex.getReason();
-        return org.springframework.http.ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", message));
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", message));
     }
 
     /** Returns an authentication failure as a normal client error, not a server error. */
     @ExceptionHandler(AuthenticationException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public Map<String, String> handleAuthenticationFailure(AuthenticationException ex) {
+        LOG.warn("Authentication failed");
         return Map.of("error", "invalid username or password");
     }
 
