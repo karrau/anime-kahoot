@@ -13,10 +13,6 @@
     "$resolver": "logger",
     "field": "name"
   },
-  "thread": {
-    "$resolver": "thread",
-    "field": "name"
-  },
   "requestId": {
     "$resolver": "mdc",
     "key": "requestId"

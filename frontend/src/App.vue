@@ -65,7 +65,7 @@ function navigate(nextScreen: Screen) {
 
 function beginPolling(callback: () => void | Promise<void>) {
   stopPolling()
-  pollHandle = window.setInterval(() => void callback(), 2000)
+  pollHandle = window.setInterval(() => void callback(), 6000)
 }
 
 function setError(error: unknown, fallback: string) {
@@ -206,7 +206,7 @@ async function pollHostLobby() {
     gameSnapshot.value = await getGameSnapshot(requireGameId())
     if (gameSnapshot.value.state === 'IN_PROGRESS') await openHostRound()
   } catch {
-    // A brief polling error is retried on the next two-second interval.
+    // A brief polling error is retried on the next six-second interval.
   }
 }
 
@@ -231,7 +231,7 @@ async function pollPlayerLobby() {
     gameSnapshot.value = await getGameSnapshot(requireGameId())
     if (gameSnapshot.value.state === 'IN_PROGRESS') await openPlayerRound()
   } catch {
-    // A brief polling error is retried on the next two-second interval.
+    // A brief polling error is retried on the next six-second interval.
   }
 }
 

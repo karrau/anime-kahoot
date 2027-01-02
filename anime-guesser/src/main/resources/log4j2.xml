@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <Configuration status="WARN">
     <Properties>
+        <!--Time, log level, requestId, loggerName, message, newline, exception details-->
         <Property name="pattern">%d{HH:mm:ss:SSS} %-5level [%X{requestId}] %logger{1} - %msg%n%throwable</Property>
     </Properties>
     <Appenders>
@@ -10,8 +11,10 @@
     </Appenders>
 
     <Loggers>
+        <!--For spring only warn fatal and error-->
         <Logger name="org.springframework" level="WARN"/>
 
+        <!-- Actual application code INFO level -->
         <Root level="INFO">
             <AppenderRef ref="Console"/>
         </Root>
